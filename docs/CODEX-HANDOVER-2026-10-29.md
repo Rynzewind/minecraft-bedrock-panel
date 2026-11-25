@@ -6,7 +6,9 @@ Prizma `_Prizma_Visuals_22.mcpack` failed import because its manifest uses dotte
 
 Required release testing also exposed pre-existing account-action clipping at compact window sizes. Account action rows now use four logical pixels of vertical spacing instead of six; the existing small-work-area test passes. Pack-page action spacing is unchanged.
 
-Release validation and deployment are in progress; historical status below is not a current claim of deployment.
+Validated and installed release-20261125-133120 (code commit 3bb9a52, branch codex/online-private-access). Full project and isolated Online tests passed; single-EXE extraction, checksum, wizard and corrupt-payload tests passed; Defender found no threats with protection enabled. Installer SHA256: fceeba98910b0af03f39aad842acb88c9132f31e8cd28287d17b7ec6f74ce87f. Companion native installer rebuilt identically (1025dae83e83c578adc3be4754360646ef328b0ff9e549bd82c986fc48c43c0e), so its existing copies remain current.
+
+All four installed executables match this tested release. Creative and Survival are running Ready with zero players; online protection SnapshotMatches=true with no blockers; both automatic-update preferences remain enabled. The source settings file is byte-identical across deployment/import. Prizma Visuals 2.2 imported into the library as resource UUID 742f24fb-d133-44de-bcab-723a12e23e00, metadata version 1.0.14, minimum engine 1.26.0. Both archive and extracted manifest were verified unchanged. It is disabled on both worlds, with no staged changes from this work. CurseForge lookup found no checksum-verified match, so this new pack remains manual/unmanaged. Existing custom protections were preserved. Latest full snapshot remains historical and predates this newly imported library entry; no new full world snapshot was made for this panel/import fix. Drive installer, release/source archives, original pack and handover are being synchronized; no external console join was repeated in this session.
 
 ---
 # Current verified status — 30 October 2026
