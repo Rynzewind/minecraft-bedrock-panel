@@ -1,3 +1,10 @@
+# Window layout follow-up — 25 November 2026
+
+The user reported clipped views after the Prizma import release. Inspection of the installed Content Packs page showed its pack table reduced to one visible row, with lower actions outside the viewport. Content Packs now reserves 160 logical pixels for its table and lets it grow with the page; Player History similarly reserves 120 logical pixels. Existing page scrollbars retain access to actions on short displays; the Activity pane remains readable and unchanged. No account, world, pack-selection, source or automatic-update settings are changed by this layout fix.
+
+A Windows regression test exercises an 850 by 600 logical-pixel window, checks the pack list retains its minimum height, scrolls the page using ordinary page-down messages and verifies both bottom Survival action buttons fit their ancestor client areas. Full release checks and deployment are in progress. A clarification asking whether a particular tab or pop-up is affected is pending; no claim is made that every possible dialog has been reproduced.
+
+---
 # Current work — 25 November 2026
 
 The startup failure was traced to DHCP changing the Ethernet primary address from 192.168.1.104 to .105. The user chose to reserve .104 on the router; a subsequent live check found .104 Preferred and both worlds running Ready with zero players. No application network configuration was changed. Router reservation persistence itself has not been independently verified.
