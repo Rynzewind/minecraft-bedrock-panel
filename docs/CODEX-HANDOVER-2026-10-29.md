@@ -1,3 +1,14 @@
+# Current work — 25 November 2026
+
+The startup failure was traced to DHCP changing the Ethernet primary address from 192.168.1.104 to .105. The user chose to reserve .104 on the router; a subsequent live check found .104 Preferred and both worlds running Ready with zero players. No application network configuration was changed. Router reservation persistence itself has not been independently verified.
+
+Prizma `_Prizma_Visuals_22.mcpack` failed import because its manifest uses dotted strings for header version (1.0.14) and minimum engine version (1.26.0). The importer now accepts exact three-component nonnegative dotted strings and numeric triplets for both fields. Malformed, negative, fractional, overlong, labelled and overflowing versions remain rejected. Pack bytes/UUIDs are preserved. Tests cover accepted and rejected values and unchanged extracted manifest bytes. Module dependency handling is unchanged.
+
+Required release testing also exposed pre-existing account-action clipping at compact window sizes. Account action rows now use four logical pixels of vertical spacing instead of six; the existing small-work-area test passes. Pack-page action spacing is unchanged.
+
+Release validation and deployment are in progress; historical status below is not a current claim of deployment.
+
+---
 # Current verified status — 30 October 2026
 
 Both Creative and Survival were successfully joined by the user from a Switch on a separate internet connection. Both servers are currently Ready; both public HTTP discovery ports return the correct world and protocol 2225. Backend protection evidence matches with no blockers. All four installed executables match tested release release-20261030-064914. The Drive single-EXE installer matches SHA256 98cf413fde1cc9bb13b9e2860eff215adbcd5b1ee5165581c38363f4e37d8747. Codex remains installed. Earlier pending-test statements below are historical and superseded.

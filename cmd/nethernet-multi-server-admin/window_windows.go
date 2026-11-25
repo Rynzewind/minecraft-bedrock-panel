@@ -203,7 +203,7 @@ func (a *adminWindow) create() error {
 	consoleUsers.Layout = VBox{Margins: Margins{Left: 6, Top: 6, Right: 8, Bottom: 6}, Spacing: 6}
 	for _, group := range []*GroupBox{&accountPool, &consoleUsers} {
 		bar := group.Children[1].(Composite)
-		bar.Layout = VBox{MarginsZero: true, Spacing: 6}
+		bar.Layout = VBox{MarginsZero: true, Spacing: 4}
 		var rows []Widget
 		for start := 0; start < len(bar.Children); start += 2 {
 			end := min(start+2, len(bar.Children))

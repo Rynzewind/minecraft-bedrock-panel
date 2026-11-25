@@ -10,6 +10,44 @@ import (
 
 type PackType string
 
+// manifestVersion accepts Bedrock's numeric triplet and dotted string forms.
+// Keep the original manifest bytes intact; only normalize library metadata.
+type manifestVersion [3]int
+
+func (v *manifestVersion) UnmarshalJSON(data []byte) error {
+	var parts []json.RawMessage
+	if len(data) > 0 && data[0] == '[' {
+		if err := json.Unmarshal(data, &parts); err != nil || len(parts) != 3 {
+			return fmt.Errorf("version must contain exactly three nonnegative integers")
+		}
+		for i, part := range parts {
+			if string(part) == "null" || json.Unmarshal(part, &v[i]) != nil || v[i] < 0 {
+				return fmt.Errorf("version must contain exactly three nonnegative integers")
+			}
+		}
+		return nil
+	}
+	var text string
+	if err := json.Unmarshal(data, &text); err != nil {
+		return fmt.Errorf("version must be a three-number array or dotted string")
+	}
+	segments := strings.Split(text, ".")
+	if len(segments) != 3 {
+		return fmt.Errorf("version must contain exactly three nonnegative integers")
+	}
+	for i, segment := range segments {
+		if segment == "" || strings.Trim(segment, "0123456789") != "" {
+			return fmt.Errorf("version must contain exactly three nonnegative integers")
+		}
+		n, err := strconv.Atoi(segment)
+		if err != nil {
+			return fmt.Errorf("version component exceeds supported integer range")
+		}
+		v[i] = n
+	}
+	return nil
+}
+
 const (
 	Behavior PackType = "behavior"
 	Resource PackType = "resource"
@@ -89,11 +127,11 @@ type manifest struct {
 func parseManifest(b []byte, root string) (Pack, error) {
 	var raw struct {
 		Header struct {
-			Name        string `json:"name"`
-			Description string `json:"description"`
-			UUID        string `json:"uuid"`
-			Version     [3]int `json:"version"`
-			Min         [3]int `json:"min_engine_version"`
+			Name        string          `json:"name"`
+			Description string          `json:"description"`
+			UUID        string          `json:"uuid"`
+			Version     manifestVersion `json:"version"`
+			Min         manifestVersion `json:"min_engine_version"`
 		} `json:"header"`
 		Modules []struct {
 			Type string `json:"type"`
