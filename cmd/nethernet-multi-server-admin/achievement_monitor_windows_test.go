@@ -45,3 +45,33 @@ func TestAchievementMonitorShowsObservedChangesAndUnknown(t *testing.T) {
 		t.Fatal("display refresh allowed writing")
 	}
 }
+
+func TestAchievementMessageHasItsOwnFullWidthRow(t *testing.T) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	a := &adminWindow{startHidden: true}
+	if err := a.create(); err != nil {
+		t.Fatal(err)
+	}
+	defer a.mw.Dispose()
+	a.navigation.SetCurrentIndex(0)
+	a.mw.SetBoundsPixels(walk.Rectangle{Width: a.mw.IntFrom96DPI(850), Height: a.mw.IntFrom96DPI(600)})
+	now := time.Now()
+	a.applyAchievementStatus(serversettings.AchievementStatus{Enabled: false, CheckedAt: now, SavedAt: now}, nil)
+	time.AfterFunc(150*time.Millisecond, func() {
+		a.mw.Synchronize(func() {
+			if a.survivalAchievementCheck.BoundsPixels().Width < a.survivalAchievementCheck.IntFrom96DPI(340) {
+				t.Error("achievement checkbox label is squeezed")
+			}
+			info := a.survivalAchievementInfo.BoundsPixels()
+			if info.Width < a.survivalAchievementInfo.IntFrom96DPI(600) {
+				t.Errorf("achievement message squeezed to %d pixels", info.Width)
+			}
+			if info.Height < a.survivalAchievementInfo.MinSizeHint().Height {
+				t.Errorf("achievement message height %d clips required %d", info.Height, a.survivalAchievementInfo.MinSizeHint().Height)
+			}
+			a.mw.Close()
+		})
+	})
+	a.mw.Run()
+}

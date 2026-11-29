@@ -55,3 +55,7 @@ The user confirmed Creative still has a grey sky and unavailable Vibrant Visuals
 ## User correction and resumed Prizma test
 The user found sky rendering was switched off in Minecraft settings. The grey sky must not be treated as evidence against Prizma or the patches. Creative has returned to Prizma on / RG Shader off at the user's request; original furniture/backpack graphics remain. Restart 18:02:18Z. VV remains unresolved; plain local PS5-world baseline requested before further changes.
 
+
+## Isolated test result
+PS5 confirms VV works with Prizma alone. Original Creative world was verified/restored after that test. User approved continued grouped testing. A separate diagnostic world now has Prizma plus Modern Furniture (original graphics) and Pet Furniture only. Original world retained privately; group result pending. No individual blocker established yet.
+

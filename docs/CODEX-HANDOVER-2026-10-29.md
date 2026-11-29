@@ -1,3 +1,30 @@
+# Achievement clipping release — 29 November 2026
+
+User screenshot confirmed the checkbox caption itself was clipped beside the saved-state details. The Servers page now gives the read-only checkbox a 340-DIP minimum width and stretch, with Change at the right; saved-state text has its own full-width row below. Native regression verifies caption width and full-row status height at an 850x600 window. No achievement/cleanup behavior changed.
+
+Corrected release release-20261129-181749 passed full project and isolated Online tests, including native UI/layout/tray checks. First restricted-desktop run failed native navigation/tray checks; focused checks and two full native-desktop runs passed, with the final run including the screenshot-driven caption fix. Single-EXE extraction, native wizard, payload integrity and corrupt-payload tests passed. Defender found no threats with protection enabled. Checksum-verified latest Drive NetherNetSetup.exe SHA256 cfefee0f58a96225f44d64022ccdbe244c29f30a6f14af4db3fd375329b39483; predecessor retained by standard publication workflow.
+
+Only the panel executable differs from the existing runtime; helper/control/Online binaries match exactly. Panel-only deployment script work/deploy-achievement-label.ps1 verifies all release payload hashes and unchanged runtime executables before replacing panel/release metadata with backups; it does not stop helper or servers. Installation is currently waiting for Windows administrator approval launched via hidden RunAs. Verify work/achievement-label-deploy-result.txt and installed panel hash before declaring it installed. Old tested installer release-181315 was superseded before publication because screenshot required an additional caption fix; final release is 181749.
+
+---
+# Prizma-only success; furniture-group diagnostic test — 29 November 2026
+
+PS5 confirmed VV works in the separate world with only Prizma. The user then left; original Creative world bytes were verified against the saved file checksums and restored with all prior enabled selections/version pins. Restoration encountered obsolete disabled UUIDs in legacy state; skipped only absent disabled records, preserving every enabled pack. User subsequently approved continued grouped tests on separate diagnostic worlds.
+
+Current active Creative world is another separate diagnostic world with Prizma + Modern Furniture RP/BP (original-graphics local 1.0.3) + Pet Furniture RP 1.0.1 only. It is Ready. Original Creative world is preserved at C:\MinecraftServers\MultiServer\backups\prizma-clean-world-20261129-181818\OriginalCreativeWorld. work/prizma-clean-world-state.json now points to THIS latest baseline; prior test folder 180821 no longer contains OriginalCreativeWorld because it was moved back during verified restoration. work/restore-prizma-clean-world.ps1 was corrected to skip obsolete disabled UUIDs. Restore the current original world after testing; never delete either world. PS5 furniture-group result pending. Survival remains excluded from these tests.
+
+Prizma-only success narrows the restriction to the original server setup/pack combination; no individual blocking add-on is yet proven. The two furniture entries lack the newer addon metadata declaration, making them useful candidates, not conclusive blockers. No pack bytes or compatibility declarations are changed during this grouped test.
+
+---
+# Active separate Prizma-only diagnostic world and panel message fix — 29 November 2026
+
+The user approved a separate temporary world with only Prizma to isolate VV availability. Creative was empty. Cleanly stopped Creative, saved library selection/version pins, and moved its exact configured world directory C:\MinecraftServers\Creative\worlds\Private Creative Server to C:\MinecraftServers\MultiServer\backups\prizma-clean-world-20261129-180821\OriginalCreativeWorld. A new world at the configured location now runs with only Prizma UUID 742f24fb-d133-44de-bcab-723a12e23e00 version 1.0.14; no behavior packs. Both activation files independently checked. Original world remains intact and must be restored after the user tests on PS5. Do not mistake the current fresh test world for the user's original Creative world.
+
+Recovery state and scripts: work/prizma-clean-world-state.json stores original per-UUID enabled map and versions. work/restore-prizma-clean-world.ps1 requires zero Creative players, cleanly stops it, retains the diagnostic world in the same private backup folder, moves OriginalCreativeWorld back to its exact original location, restores the prior pack selections via pack.stage/packs.apply, validates selected versions, and restarts. Never overwrite/delete either world or restore full shared state.json while helper is running. Original world ZIP also published and checksum verified at G:\My Drive\Minecraft Server Setup\Backup Snapshots\2026-11-29-prizma-isolated-test\OriginalCreativeWorld.zip, SHA256 860c6c7bad640eff636eff028e32f56c109a990d7bd7a4565820361c08ce7d68. Survival is excluded from test changes; its independent empty-world cleanup can still run normally.
+
+User separately reported clipped Survival achievement status in the panel. Moved its read-only status text to a separate full-width row below checkbox/Change controls; no achievement behavior changes. Native regression check covers 850x600 window dimensions and minimum text height; focused checks passed. The screenshot additionally confirmed the checkbox caption itself was clipped. It now has a 340-DIP minimum width and stretches in its row, with saved-state text below. Full corrected release validation is in progress in work/achievement-layout-release-final2.log. Do not claim installed/published until deployment is verified. Existing release-20261129-091745 remains installed until then. PS5 Prizma-only result pending; plain local PS5 world already confirmed VV works. User corrected grey-sky cause to client sky display being switched off.
+
+---
 # Sky-setting correction, Prizma resumed and Survival cleanup test — 29 November 2026
 
 The user identified the grey sky as sky display being switched off in Minecraft settings. Do not attribute that symptom to the compatibility patches or Prizma. Previous isolation results did not establish pack causation. The user asked to resume Prizma/VV work. Creative was empty; restored Prizma on and RG Shader off through checked two-operation staging, backup and clean restart at 18:02:18.9567211Z. Survival activation files and process were unchanged by this operation. Furniture/backpack original graphics recovery remains in place. Selection backup: C:\MinecraftServers\MultiServer\backups\prizma-resume-20261129-180128. VV remains unresolved; requested a plain local PS5 world baseline with no add-ons/global packs before further stack changes. No further compatibility edits authorized/applied in this step.
@@ -264,6 +291,9 @@ LIVE DEPLOYMENT PENDING: Windows cancelled the administrator launch (operation c
 The user explicitly approved showing the Windows administrator prompt again. Release release-20261030-064914 is now installed; both worlds are running and Ready. The previous pending-deployment note is historical and resolved. Live addons.identify.import correctly found Dynamic Light project 1369480/file 8601053 and preserved both existing entries. The source settings file was byte-identical before and after that live test. Three custom protections remain present; both automatic update preferences remain true. Host-only protection SnapshotMatches=true with no blockers. No live add-on was imported, replaced or staged by these verification calls.
 
 Main installer remains checksum-verified in Drive at SHA256 98cf413fde1cc9bb13b9e2860eff215adbcd5b1ee5165581c38363f4e37d8747. The native recovery tool still matches SHA256 1025dae83e83c578adc3be4754360646ef328b0ff9e549bd82c986fc48c43c0e. Current source/release documentation is published to Drive and GitHub. The last validated full world/configuration snapshot remains the 2026-10-30-005306-auto-updates-enabled capture; this import feature update changed application binaries and documentation while preserving the live game configuration.
+
+
+
 
 
 
