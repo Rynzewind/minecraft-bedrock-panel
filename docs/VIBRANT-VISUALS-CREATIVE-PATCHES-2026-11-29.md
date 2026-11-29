@@ -91,3 +91,7 @@ PS5 reports VV still unavailable with ProPortals 1.0.1 metadata patch. Not a val
 ## Elevator passes VV; MachineCraft isolated test
 PS5 confirms Vibrant Visuals works with Prizma + Modern Furniture original graphics + Pet Furniture + OpenBlocks Elevator. Next diagnostic test removes Elevator and adds only MachineCraft BP/RP (b809eaf2-2901-40d6-b542-b1571ca54724 / 6c248021-22e4-4033-ac28-a6804216a88a). Exact desired selection and Survival state verified; both worlds Ready with no pending changes. ProPortals and all other utility candidates off. MachineCraft PS5 result pending.
 
+
+## MachineCraft disables VV; Dynamic Light isolated test
+PS5 reports VV unavailable with MachineCraft BP/RP added alone to the known-working Prizma/furniture baseline. MachineCraft is therefore another demonstrated incompatible addition in this combination, alongside ProPortals. No repair attempted, per user priority to identify blockers first. Current diagnostic test removes MachineCraft and adds only Dynamic Light/Offhand Torch BP/RP. Exact desired selection and Survival state verified; both worlds Ready with no pending changes. ProPortals and all other utility candidates off. Dynamic Light PS5 result pending. Elevator, Modern Furniture original graphics and Pet Furniture have passed their observed combinations.
+
