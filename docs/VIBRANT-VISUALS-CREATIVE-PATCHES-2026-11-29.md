@@ -22,3 +22,20 @@ PS5 next step: leave and rejoin Creative, accept refreshed resource-pack downloa
 
 Deployment verified: Creative Ready after restart at 09:54:09Z; patched files match library. Survival pack selections, version pins and affected file bytes unchanged; Survival did not restart. Online protection matches with no blockers. PS5 test pending.
 
+
+## PS5 result and recovery
+
+The user tested the Creative-only trial and reported Vibrant Visuals still greyed out and a solid grey sky. The trial is unsuccessful and must not be promoted to Survival. Server readiness, source validation and byte checks did not validate client rendering.
+
+Recovery uses the exact original Modern Furniture and Better Backpacks bundles saved before the trial. All 2,325 Modern Furniture and 141 Better Backpacks non-manifest files are independently verified byte-identical to those originals; no new grayscale PNGs or edited texture sets remain in the recovery bundles. Original PBR/minimum-engine declarations are restored. Only manifest names, header/module versions and matching paired dependency versions differ, using 1.0.3 / 1.10.3 to force a fresh client download. UUIDs and script API dependencies are preserved. This restores graphics content, not an earlier world save; current building progress is retained. Both source records remain protected as locally modified.
+
+Recovery follows the normal Creative-only preview/stage/apply route while empty and cleanly stopped. Survival is excluded. A fresh scoped rollback backup is made before recovery. The user has left Creative for maintenance. No other pack is disabled or reordered. Existing Prizma/biome/fog assets are not changed by this recovery; the exact cause of the grey sky is unproven. The server console does not expose the PS5's client renderer errors.
+
+Recovery bundle SHA256:
+- Modern Furniture: 7727db9e64cfe058fd9753dc9477f5aa835b53ad8b1e9d1590501ad5280398ac
+- Better Backpacks: 0227db12c3278591b3bbd2e2f0932508bf4cf2fc196827fe594d9fdfcc604bad
+
+Artifacts are saved under the existing Drive compatibility folder, Original-Graphics-Restore. Earlier trial artifacts remain for diagnosis and are not recommended for use. Next client check: fully close/reopen Minecraft on PS5, rejoin Creative, download refreshed packs, and report whether the sky returns to normal. Vibrant Visuals remains unresolved until verified on the client.
+
+Recovery deployment verified: Creative restarted 17:47:51Z and both worlds Ready with no pending changes. Deployed files match recovery bundles. Survival affected pack bytes and process unchanged. Client sky check pending.
+
