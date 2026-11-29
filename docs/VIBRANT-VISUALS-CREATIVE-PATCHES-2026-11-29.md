@@ -75,3 +75,7 @@ PS5 reports VV still unavailable with Dynamic Light off. Its removal alone is in
 ## Three-utility result
 PS5 reports VV still unavailable with ProPortals + Elevator + MachineCraft on the known-working Prizma/furniture baseline. Next test removes Elevator and MachineCraft, leaving ProPortals only. Other utilities stay off. Result pending.
 
+
+## ProPortals comparison
+PS5 reports VV unavailable when ProPortals alone is added to the successful Prizma/furniture baseline. Removed its BP/RP for reversal confirmation; result pending. Strongly implicated, not yet proven sole blocker. Metadata-only addon-context patch is a candidate; no patch applied.
+
