@@ -1,3 +1,11 @@
+# Grappling Hook passes VV; Grave isolated test — 29 November 2026
+
+PS5 confirms VV available with Grappling Hook BP/RP added alone to the known-working Prizma/furniture baseline. Current diagnostic test swaps Grappling Hook for Grave BP/RP. Exact desired selection and Survival state verified; both worlds Ready with no pending changes. ProPortals and MachineCraft remain excluded; Grave PS5 result pending. Nine original add-ons remain unverified including this Grave test. No pack bytes or application code changed.
+
+Original Creative world remains preserved at backups/prizma-clean-world-20261129-181818/OriginalCreativeWorld; original restoration baseline work/prizma-clean-world-state.json. ProPortals failed local metadata trial stays disabled and needs original-assets rollback/version choice before restoration. No application changes: installed/scanned installer remains release-20261129-181749, code ad5315b. Survival excluded from diagnostic changes.
+
+---
+
 # Dynamic Light passes VV; Grappling Hook isolated test — 29 November 2026
 
 PS5 confirms VV available with Dynamic Light/Offhand Torch added alone to the known-working Prizma/furniture baseline. Current diagnostic test swaps Dynamic Light for Grappling Hook BP/RP. Exact desired selection and Survival state verified; both worlds Ready with no pending changes. ProPortals and MachineCraft remain excluded; Grappling Hook PS5 result pending. Progress: four other add-ons passed (Modern Furniture original graphics, Pet Furniture, Elevator, Dynamic Light); ProPortals and MachineCraft make VV unavailable. Ten original add-ons remain unverified including current Grappling Hook: Grave, Simple Storage, Security Cameras, Airplanes, Vein Miner, BioScape, Leaves Decay, Better Backpacks, Myths and Magic, Grappling Hook. Future grouped tests can reduce required joins.
@@ -391,6 +399,7 @@ Main installer remains checksum-verified in Drive at SHA256 98cf413fde1cc9bb13b9
 
 
 Utility-group staging verified 29 November: all 12 utility BP/RP entries enabled, including Grappling Hook BP explicitly because it lacks a UUID dependency link. Both worlds Ready, no pending changes; Survival selected-version/enabled state unchanged. Pre-step state saved under backups/prizma-utilities-20261129-182907. PS5 group check requested.
+
 
 
 

@@ -99,3 +99,7 @@ PS5 reports VV unavailable with MachineCraft BP/RP added alone to the known-work
 ## Dynamic Light passes VV; Grappling Hook isolated test
 PS5 confirms VV available with Dynamic Light/Offhand Torch added alone to the known-working Prizma/furniture baseline. Current diagnostic test swaps Dynamic Light for Grappling Hook BP/RP. Exact desired selection and Survival state verified; both worlds Ready with no pending changes. ProPortals and MachineCraft remain excluded; Grappling Hook PS5 result pending. Progress: four other add-ons passed (Modern Furniture original graphics, Pet Furniture, Elevator, Dynamic Light); ProPortals and MachineCraft make VV unavailable. Ten original add-ons remain unverified including current Grappling Hook: Grave, Simple Storage, Security Cameras, Airplanes, Vein Miner, BioScape, Leaves Decay, Better Backpacks, Myths and Magic, Grappling Hook. Future grouped tests can reduce required joins.
 
+
+## Grappling Hook passes VV; Grave isolated test
+PS5 confirms VV available with Grappling Hook BP/RP added alone to the known-working Prizma/furniture baseline. Current diagnostic test swaps Grappling Hook for Grave BP/RP. Exact desired selection and Survival state verified; both worlds Ready with no pending changes. ProPortals and MachineCraft remain excluded; Grave PS5 result pending. Nine original add-ons remain unverified including this Grave test. No pack bytes or application code changed.
+
