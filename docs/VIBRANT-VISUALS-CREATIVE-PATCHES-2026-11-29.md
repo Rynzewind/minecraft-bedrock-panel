@@ -51,3 +51,7 @@ This is a temporary diagnostic state. Next: rejoin Creative on PS5 and check whe
 ## RG Shader follow-up test
 
 The user confirmed Creative still has a grey sky and unavailable Vibrant Visuals with Prizma disabled, then explicitly requested RG Shader be turned back on. Creative was empty and had no pending changes. Enable only the existing locally modified RG Shader Skin Safe (8adcc0c5-8c05-4c3b-b717-58ac09900b36) on Creative using the clean stop/stage/apply/restart path, with current selection saved first and pending-operation scope checked. Keep Prizma off, Survival unchanged, and all custom-source protections intact. This is a user-requested rendering test, not proof of VV compatibility or a confirmed fix. PS5 result pending.
+
+## User correction and resumed Prizma test
+The user found sky rendering was switched off in Minecraft settings. The grey sky must not be treated as evidence against Prizma or the patches. Creative has returned to Prizma on / RG Shader off at the user's request; original furniture/backpack graphics remain. Restart 18:02:18Z. VV remains unresolved; plain local PS5-world baseline requested before further changes.
+
