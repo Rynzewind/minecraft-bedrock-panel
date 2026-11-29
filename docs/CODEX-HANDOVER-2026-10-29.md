@@ -1,3 +1,12 @@
+# ProPortals metadata trial failed; individual add-on tests resumed — 29 November 2026
+
+PS5 reports VV unavailable with ProPortals local 1.0.1 addon-context metadata patch. The patch is not a validated fix. User explicitly asked to set portal repair aside and identify other blocking add-ons first. Both original and patched ProPortals remain excluded from diagnostic tests; retain originals/failed trial for later analysis. Do not promote the failed trial to the original world or Survival.
+
+Current test resets to the PS5-confirmed Prizma + Modern Furniture original graphics + Pet Furniture baseline and adds ONLY OpenBlocks Elevator BP/RP (1fca0c6b-5cce-408a-a5dd-96aa51bc2b4d / e2029f7c-0cf1-4564-be7d-c6f6e1947a16). All other utilities off. Creative empty before clean stop/stage/apply/restart. work/set-prizma-diagnostic-test.ps1 validates that original world is preserved, requested UUIDs known, exact desired enabled selection and Survival state unchanged. work/prizma-current-single-test.json records current result. PS5 Elevator result pending; no other individual utility cleared/proven yet.
+
+Original Creative world remains preserved at backups/prizma-clean-world-20261129-181818/OriginalCreativeWorld and baseline file work/prizma-clean-world-state.json unchanged. Restoration preflight still requires handling ProPortals library 1.0.1 vs original 1.0.0 before restoring: use original-assets rollback if the failed patch is not selected, never silently promote it. No app changes; installed and scanned installer release 181749 remains current.
+
+---
 # ProPortals confirmed involved; metadata-only patch trial — 29 November 2026
 
 User confirmed VV returned after removing ProPortals from the same separate diagnostic world. Sequence: Prizma + furniture worked; adding only ProPortals disabled VV; removing ProPortals restored VV. This confirms ProPortals is involved in this combination, not that all untested/removed add-ons are compatible or that it is the sole blocker.
@@ -358,6 +367,7 @@ Main installer remains checksum-verified in Drive at SHA256 98cf413fde1cc9bb13b9
 
 
 Utility-group staging verified 29 November: all 12 utility BP/RP entries enabled, including Grappling Hook BP explicitly because it lacks a UUID dependency link. Both worlds Ready, no pending changes; Survival selected-version/enabled state unchanged. Pre-step state saved under backups/prizma-utilities-20261129-182907. PS5 group check requested.
+
 
 
 
