@@ -103,3 +103,7 @@ PS5 confirms VV available with Dynamic Light/Offhand Torch added alone to the kn
 ## Grappling Hook passes VV; Grave isolated test
 PS5 confirms VV available with Grappling Hook BP/RP added alone to the known-working Prizma/furniture baseline. Current diagnostic test swaps Grappling Hook for Grave BP/RP. Exact desired selection and Survival state verified; both worlds Ready with no pending changes. ProPortals and MachineCraft remain excluded; Grave PS5 result pending. Nine original add-ons remain unverified including this Grave test. No pack bytes or application code changed.
 
+
+## Grave passes VV; four-addon group test
+PS5 confirms VV available with Grave BP/RP added alone to the known-working Prizma/furniture baseline. Current separate-world diagnostic removes Grave and adds Simple Storage, Security Cameras, Airplanes and Better Backpacks (original graphics local 1.10.3), with both BP/RP for each. Exact desired selection and Survival state verified; both worlds Ready with no pending changes. ProPortals and MachineCraft remain excluded. Group PS5 result pending; split the group if unavailable. Eight original add-ons remain unverified including these four; remaining others are Myths and Magic, BioScape, Vein Miner and Leaves Decay.
+
