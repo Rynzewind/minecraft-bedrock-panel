@@ -1,3 +1,11 @@
+# ProPortals PBR capability repair trial — 29 November 2026
+
+User explicitly requested repairing both blockers on the separate diagnostic world. ProPortals local 1.0.2 adds resource capabilities pbr, retaining addon-context metadata and bumped/matched manifest versions; min engine 1.26.30, module UUIDs, script API dependencies and all 18 non-manifest files unchanged. Archive reread/hash checks and Defender passed. Patch SHA256 71544a048857d365898426c70b0682fc96d6998d17595a07723fd837411b7c7c. Creative-only preview/stage/apply completed, PBR declaration/version verified; all passing add-ons remain active, MachineCraft off. Survival retains ProPortals 1.0.0 with unchanged enabled/version state. Both worlds Ready; PS5 result pending. Originals, patch, build recipe, hashes and scan saved in Drive Add-on Compatibility Patches/2026-11-29/ProPortals-PBR-Trial. Independently prepared but NOT APPLIED MachineCraft local 4.0.1 counterpart with pbr + addon metadata and 248 unchanged non-manifest files, scan clear, SHA256 a056c1d939226b07c9f4042d09bfda8d127cfff351d66f06bafad37984973004; artifacts in MachineCraft-PBR-Trial. Original world restoration must deliberately select tested versions or original-assets rollback, never silently change saved baseline pins.
+
+Original Creative world remains preserved at backups/prizma-clean-world-20261129-181818/OriginalCreativeWorld; original restoration baseline work/prizma-clean-world-state.json. Earlier ProPortals metadata-only trial failed; original archives retained. Any tested replacement requires a deliberate restoration version plan; original baseline JSON remains unchanged. No application changes: installed/scanned installer remains release-20261129-181749, code ad5315b. Survival excluded from diagnostic changes.
+
+---
+
 # Combined stack confirmed; ProPortals and MachineCraft block VV — 29 November 2026
 
 PS5 confirms Vibrant Visuals works with Prizma and all 14 other passing original add-ons together (26 component packs). Only ProPortals and MachineCraft BP/RP are disabled; RG Shader remains off as originally selected. This completes the requested blocker identification: original ProPortals 1.0.0 and its metadata-only local 1.0.1 trial disable VV; MachineCraft 4.0.0 also disables VV in isolated addition. Other original add-ons passed and now the full remaining stack passed together. The active Creative connection still serves the separate diagnostic world, not the original. Original world preserved at backups/prizma-clean-world-20261129-181818/OriginalCreativeWorld; original baseline JSON unchanged. Await user choice: restore original Creative with the two blockers disabled, or continue repair trials on the separate world first. Do not promote failed portal patch. Survival unchanged; no application changes.
@@ -431,6 +439,7 @@ Main installer remains checksum-verified in Drive at SHA256 98cf413fde1cc9bb13b9
 
 
 Utility-group staging verified 29 November: all 12 utility BP/RP entries enabled, including Grappling Hook BP explicitly because it lacks a UUID dependency link. Both worlds Ready, no pending changes; Survival selected-version/enabled state unchanged. Pre-step state saved under backups/prizma-utilities-20261129-182907. PS5 group check requested.
+
 
 
 
