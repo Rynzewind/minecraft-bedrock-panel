@@ -39,3 +39,11 @@ Artifacts are saved under the existing Drive compatibility folder, Original-Grap
 
 Recovery deployment verified: Creative restarted 17:47:51Z and both worlds Ready with no pending changes. Deployed files match recovery bundles. Survival affected pack bytes and process unchanged. Client sky check pending.
 
+
+## Persistent grey sky: Prizma isolation test
+
+After the original-graphics recovery, the user confirmed the sky was still grey. The cause therefore remains unresolved; restoring the furniture/backpack assets did not fix it. Read-only inspection confirmed active Prizma 1.0.14 overrides standard Overworld sky colors, fog and atmosphere. That is a testable candidate, not proof of causation.
+
+The user explicitly approved disabling only Prizma on Creative and left the world for maintenance. The test saves the current selection, cleanly stops Creative, stages only Prizma off, validates no linked changes, applies through the normal transactional backup path, then restarts. World data is not restored or edited. Survival keeps Prizma enabled and its activation files are checked unchanged. Other Creative add-ons remain enabled with the recovered furniture/backpack assets.
+
+This is a temporary diagnostic state. Next: rejoin Creative on PS5 and check whether the sky is normal, and separately whether Vibrant Visuals is available. Do not interpret server readiness as graphics validation. Preserve the user's ability to restore the prior Prizma selection after the test.

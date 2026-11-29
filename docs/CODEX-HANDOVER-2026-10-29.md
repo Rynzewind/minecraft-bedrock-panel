@@ -1,3 +1,12 @@
+# Grey sky persists; Creative Prizma isolation — 29 November 2026
+
+The user confirmed the grey sky persisted after original furniture/backpack graphics were restored. No fix is established. Prizma remains a candidate because it overrides vanilla Overworld sky/fog/atmosphere, not a proven cause. The user explicitly approved testing Creative without Prizma and confirmed leaving for maintenance.
+
+Creative-only pack.stage disabled UUID 742f24fb-d133-44de-bcab-723a12e23e00, after checking the pending list contained only that disabling operation. Applied using normal transactional backups and clean restart at 2026-11-29T17:52:57.6745496Z. Survival retained Prizma enabled, byte-identical world activation files and its existing process/start time. Other Creative add-ons remain selected, including restored original graphics in local furniture/backpack 1.0.3/1.10.3. No world progress was rolled back. Current selection backup: C:\MinecraftServers\MultiServer\backups\prizma-isolation-20261129-175208. Prizma's original library content remains available for re-enabling.
+
+Current state is a temporary isolation test with PS5 sky/VV confirmation pending. Do not claim the grey sky or VV lockout fixed. See VIBRANT-VISUALS-CREATIVE-PATCHES-2026-11-29.md. Installed app/installer remains release-20261129-091745; no application code changed. Branch codex/online-private-access; Drive CURRENT-VERSION.json records this handover commit.
+
+---
 # Failed PS5 VV trial and original-graphics recovery — 29 November 2026
 
 The user tested Creative and reported Vibrant Visuals still disabled plus a solid grey sky. The earlier static-validation trial did not establish client compatibility and is unsuccessful. Do not promote its 1.0.2/1.10.2 patches to Survival. The exact grey-sky cause remains unproven; no other pack was disabled/reordered.
@@ -239,5 +248,6 @@ LIVE DEPLOYMENT PENDING: Windows cancelled the administrator launch (operation c
 The user explicitly approved showing the Windows administrator prompt again. Release release-20261030-064914 is now installed; both worlds are running and Ready. The previous pending-deployment note is historical and resolved. Live addons.identify.import correctly found Dynamic Light project 1369480/file 8601053 and preserved both existing entries. The source settings file was byte-identical before and after that live test. Three custom protections remain present; both automatic update preferences remain true. Host-only protection SnapshotMatches=true with no blockers. No live add-on was imported, replaced or staged by these verification calls.
 
 Main installer remains checksum-verified in Drive at SHA256 98cf413fde1cc9bb13b9e2860eff215adbcd5b1ee5165581c38363f4e37d8747. The native recovery tool still matches SHA256 1025dae83e83c578adc3be4754360646ef328b0ff9e549bd82c986fc48c43c0e. Current source/release documentation is published to Drive and GitHub. The last validated full world/configuration snapshot remains the 2026-10-30-005306-auto-updates-enabled capture; this import feature update changed application binaries and documentation while preserving the live game configuration.
+
 
 
