@@ -1,3 +1,11 @@
+# Combined stack confirmed; ProPortals and MachineCraft block VV — 29 November 2026
+
+PS5 confirms Vibrant Visuals works with Prizma and all 14 other passing original add-ons together (26 component packs). Only ProPortals and MachineCraft BP/RP are disabled; RG Shader remains off as originally selected. This completes the requested blocker identification: original ProPortals 1.0.0 and its metadata-only local 1.0.1 trial disable VV; MachineCraft 4.0.0 also disables VV in isolated addition. Other original add-ons passed and now the full remaining stack passed together. The active Creative connection still serves the separate diagnostic world, not the original. Original world preserved at backups/prizma-clean-world-20261129-181818/OriginalCreativeWorld; original baseline JSON unchanged. Await user choice: restore original Creative with the two blockers disabled, or continue repair trials on the separate world first. Do not promote failed portal patch. Survival unchanged; no application changes.
+
+Original Creative world remains preserved at backups/prizma-clean-world-20261129-181818/OriginalCreativeWorld; original restoration baseline work/prizma-clean-world-state.json. ProPortals failed local metadata trial stays disabled and needs original-assets rollback/version choice before restoration. No application changes: installed/scanned installer remains release-20261129-181749, code ad5315b. Survival excluded from diagnostic changes.
+
+---
+
 # Final four pass VV; combined passing-stack test — 29 November 2026
 
 PS5 confirms VV available with Myths and Magic, BioScape, Vein Miner and Leaves Decay together on the Prizma/furniture baseline. Every original active add-on has now been covered by controlled subset tests. Fourteen non-Prizma add-ons passed their observed combinations; ProPortals and MachineCraft made VV unavailable when added independently. Current separate diagnostic world combines Prizma and all 14 passing add-ons (26 component packs), with only ProPortals BP/RP and MachineCraft BP/RP excluded from the original enabled selection; RG Shader remains off as originally selected. Exact desired selection and Survival state verified; both worlds Ready, no pending changes. Combined PS5 check pending before any claim that the full remaining stack works. Original Creative world still preserved and must be restored after testing; portal metadata-only trial remains failed and disabled.
@@ -423,6 +431,7 @@ Main installer remains checksum-verified in Drive at SHA256 98cf413fde1cc9bb13b9
 
 
 Utility-group staging verified 29 November: all 12 utility BP/RP entries enabled, including Grappling Hook BP explicitly because it lacks a UUID dependency link. Both worlds Ready, no pending changes; Survival selected-version/enabled state unchanged. Pre-step state saved under backups/prizma-utilities-20261129-182907. PS5 group check requested.
+
 
 
 
