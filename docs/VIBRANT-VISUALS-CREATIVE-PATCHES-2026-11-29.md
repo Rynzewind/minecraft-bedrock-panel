@@ -63,3 +63,7 @@ PS5 confirms VV works with Prizma alone. Original Creative world was verified/re
 ## Furniture group result
 PS5 confirms VV works with Prizma plus original-graphics Modern Furniture and Pet Furniture. Their missing declarations did not block this combination. Next test adds six utility add-ons: ProPortals, OpenBlocks Elevator, MachineCraft, Grappling Hook, Dynamic Light/Offhand Torch and Grave. Same separate diagnostic world; original world remains preserved. Utility-group result pending.
 
+
+## Utility group result
+PS5 confirms VV unavailable after the six utilities are added. The next comparison removes only Dynamic Light/Offhand Torch BP+RP from the failing combination; other packs stay selected. This tests the user's suspicion; result pending. No individual blocker proven yet.
+
