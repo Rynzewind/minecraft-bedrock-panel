@@ -1,3 +1,10 @@
+# Three-utility group still blocks VV; ProPortals comparison — 29 November 2026
+
+User confirmed VV still unavailable with Prizma + furniture + ProPortals + Elevator + MachineCraft (Dynamic Light, Grappling Hook and Grave already off). Next test removes Elevator BP/RP and MachineCraft BP/RP, leaving only ProPortals BP/RP added to the PS5-confirmed working Prizma + furniture baseline. Creative empty; scoped staging and clean restart; Survival selection/version state verified unchanged. PS5 ProPortals result pending. No individual blocker is yet proven; other excluded packs can still have independent issues.
+
+Current work/prizma-proportals-result.json records this comparison. Original world remains preserved at backups/prizma-clean-world-20261129-181818/OriginalCreativeWorld, with original restoration baseline in work/prizma-clean-world-state.json. Continue tests only on separate diagnostic world; restore original afterwards. No code/pack-byte changes; installed release-20261129-181749 and current scanned installer unchanged.
+
+---
 # Dynamic Light removal insufficient; smaller utility-group test — 29 November 2026
 
 PS5 confirmed VV still unavailable after disabling only Dynamic Light/Offhand Torch. This does not rule Dynamic Light out as an additional blocker; it shows removing it alone was insufficient. Current next comparison removes Grappling Hook BP/RP and Grave BP/RP, leaving Dynamic Light off. Active separate diagnostic world retains Prizma, Modern Furniture original-graphics BP/RP, Pet Furniture RP, ProPortals BP/RP, OpenBlocks Elevator BP/RP and MachineCraft BP/RP. Creative was empty; normal scoped staging/backups/clean restart. PS5 result pending.
@@ -329,6 +336,7 @@ Main installer remains checksum-verified in Drive at SHA256 98cf413fde1cc9bb13b9
 
 
 Utility-group staging verified 29 November: all 12 utility BP/RP entries enabled, including Grappling Hook BP explicitly because it lacks a UUID dependency link. Both worlds Ready, no pending changes; Survival selected-version/enabled state unchanged. Pre-step state saved under backups/prizma-utilities-20261129-182907. PS5 group check requested.
+
 
 
 

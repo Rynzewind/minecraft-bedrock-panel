@@ -71,3 +71,7 @@ PS5 confirms VV unavailable after the six utilities are added. The next comparis
 ## Dynamic Light comparison result
 PS5 reports VV still unavailable with Dynamic Light off. Its removal alone is insufficient; multiple blockers remain possible. Next comparison additionally removes Grappling Hook and Grave, keeping Prizma + both furniture packs + ProPortals + Elevator + MachineCraft on the separate world. Result pending; original world and Survival preserved.
 
+
+## Three-utility result
+PS5 reports VV still unavailable with ProPortals + Elevator + MachineCraft on the known-working Prizma/furniture baseline. Next test removes Elevator and MachineCraft, leaving ProPortals only. Other utilities stay off. Result pending.
+
