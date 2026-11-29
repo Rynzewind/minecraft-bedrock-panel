@@ -73,6 +73,9 @@ func serveSession(parent context.Context, target Target, inbound *minecraft.Conn
 	if err != nil {
 		sessionLog.Warn("proxy account unavailable", "player", identity.DisplayName, "xuid", identity.XUID, "error", err)
 		message := "Unable to assign a proxy player account"
+		if errors.Is(err, accounts.ErrServerMaintenance) {
+			message = err.Error()
+		}
 		if errors.Is(err, accounts.ErrPoolExhausted) || errors.Is(err, accounts.ErrMappedAccountBusy) {
 			message = "No proxy player account is available"
 		}

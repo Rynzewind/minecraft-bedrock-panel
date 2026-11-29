@@ -43,6 +43,25 @@ func TestInvalidAutomaticSettingsFailClosed(t *testing.T) {
 	}
 }
 
+func TestSurvivalCleanupHistoryPersistsWithoutEnablingOptionalUpdaters(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "automatic.json")
+	s, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = s.RecordSurvivalCleanup("Survival clean-up complete"); err != nil {
+		t.Fatal(err)
+	}
+	loaded, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	v := loaded.Get()
+	if v.Servers || v.Addons || v.SurvivalCleanupMessage != "Survival clean-up complete" || v.SurvivalCleanupChecked.IsZero() {
+		t.Fatal(v)
+	}
+}
+
 func TestAutomaticChecksWaitForIdleWindowAndNextCheck(t *testing.T) {
 	now := time.Now()
 	s := Settings{Servers: true}

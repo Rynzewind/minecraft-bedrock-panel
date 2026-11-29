@@ -10,12 +10,24 @@ import (
 )
 
 type Settings struct {
-	Servers   bool      `json:"servers"`
-	Addons    bool      `json:"addons"`
-	LastCheck time.Time `json:"last_check,omitempty"`
-	NextCheck time.Time `json:"next_check,omitempty"`
-	Message   string    `json:"message"`
+	SurvivalCleanupMessage string    `json:"survival_cleanup_message,omitempty"`
+	SurvivalCleanupChecked time.Time `json:"survival_cleanup_checked,omitempty"`
+	Servers                bool      `json:"servers"`
+	Addons                 bool      `json:"addons"`
+	LastCheck              time.Time `json:"last_check,omitempty"`
+	NextCheck              time.Time `json:"next_check,omitempty"`
+	Message                string    `json:"message"`
 }
+
+func (s *Store) RecordSurvivalCleanup(message string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	v := s.value
+	v.SurvivalCleanupMessage = message
+	v.SurvivalCleanupChecked = time.Now().UTC()
+	return s.save(v)
+}
+
 type Store struct {
 	mu    sync.Mutex
 	path  string

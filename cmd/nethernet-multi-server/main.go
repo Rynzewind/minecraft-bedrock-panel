@@ -166,6 +166,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		return 0
 	}
 	go controller.RunAutomaticUpdates(ctx)
+	go controller.RunAutomaticAchievementRestore(ctx)
 	advertisements := make([]lan.Advertisement, 0, len(cfg.Servers))
 	for i, server := range cfg.Servers {
 		networkID, err := server.ParsedNetworkID()

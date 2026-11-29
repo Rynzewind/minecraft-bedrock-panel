@@ -15,6 +15,10 @@ func (p *updatesPage) applyAutomatic(s autoupdate.Settings) {
 	p.autoServers.SetEnabled(true)
 	p.autoAddons.SetEnabled(true)
 	message := s.Message
+	message += " Survival clean-up always runs after five empty minutes."
+	if s.SurvivalCleanupMessage != "" {
+		message += " " + s.SurvivalCleanupMessage
+	}
 	if !s.LastCheck.IsZero() {
 		message += " Last check: " + s.LastCheck.Local().Format("02 Jan 15:04")
 	}

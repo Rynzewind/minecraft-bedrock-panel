@@ -16,6 +16,8 @@ import (
 var ErrPoolExhausted = errors.New("no proxy player account is available")
 var ErrMappedAccountBusy = errors.New("player's assigned proxy account is currently in use")
 var ErrPlayerActive = errors.New("player is currently active")
+var ErrServerMaintenance = errors.New("server is completing automatic clean-up; please reconnect shortly")
+var ErrRecentServerActivity = errors.New("a player connected recently; waiting for five empty minutes")
 var ErrAccountAssigned = errors.New("proxy account is assigned to another player")
 
 type Player struct {
@@ -40,12 +42,14 @@ type ReassignmentImpact struct{ ConsoleXUID, OldAccountID, NewAccountID, OldGame
 
 type tokenFactory func(context.Context, accountstore.Account) (oauth2.TokenSource, error)
 type Manager struct {
-	mu              sync.Mutex
-	store           *accountstore.Store
-	snapshot        accountstore.Snapshot
-	activeByPlayer  map[string]ActiveLease
-	activeByAccount map[string]string
-	tokens          tokenFactory
+	maintenanceServers map[string]bool
+	serverActivity     map[string]time.Time
+	mu                 sync.Mutex
+	store              *accountstore.Store
+	snapshot           accountstore.Snapshot
+	activeByPlayer     map[string]ActiveLease
+	activeByAccount    map[string]string
+	tokens             tokenFactory
 }
 
 type persistingTokenSource struct {
@@ -90,6 +94,9 @@ func (m *Manager) Acquire(ctx context.Context, p Player, server string) (*Lease,
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if m.maintenanceServers[server] {
+		return nil, ErrServerMaintenance
+	}
 	if _, ok := m.activeByPlayer[p.XUID]; ok {
 		return nil, ErrMappedAccountBusy
 	}
@@ -172,6 +179,10 @@ func (m *Manager) Acquire(ctx context.Context, p Player, server string) (*Lease,
 	}
 	active := ActiveLease{ConsoleXUID: p.XUID, ConsoleGamertag: p.Gamertag, AccountID: chosen.ID, Server: server, Started: now}
 	m.activeByPlayer[p.XUID] = active
+	if m.serverActivity == nil {
+		m.serverActivity = map[string]time.Time{}
+	}
+	m.serverActivity[server] = now
 	m.activeByAccount[chosen.ID] = p.XUID
 	var once sync.Once
 	return &Lease{Account: chosen, TokenSource: &persistingTokenSource{base: chosenSource, manager: m, accountID: chosen.ID}, Release: func() {
@@ -179,9 +190,48 @@ func (m *Manager) Acquire(ctx context.Context, p Player, server string) (*Lease,
 			m.mu.Lock()
 			delete(m.activeByPlayer, p.XUID)
 			delete(m.activeByAccount, chosen.ID)
+			m.serverActivity[server] = time.Now().UTC()
 			m.mu.Unlock()
 		})
 	}}, nil
+}
+
+// BeginServerMaintenance checks existing leases and closes admission under the
+// same lock as Acquire, so a join cannot slip between an empty check and stop.
+func (m *Manager) BeginServerMaintenance(server string) (func(), error) {
+	return m.beginServerMaintenance(server, time.Time{})
+}
+
+func (m *Manager) BeginServerMaintenanceAfterIdle(server string, idleBefore time.Time) (func(), error) {
+	return m.beginServerMaintenance(server, idleBefore)
+}
+
+func (m *Manager) beginServerMaintenance(server string, idleBefore time.Time) (func(), error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.maintenanceServers[server] {
+		return nil, ErrServerMaintenance
+	}
+	for _, lease := range m.activeByPlayer {
+		if lease.Server == server {
+			return nil, ErrPlayerActive
+		}
+	}
+	if !idleBefore.IsZero() && m.serverActivity[server].After(idleBefore) {
+		return nil, ErrRecentServerActivity
+	}
+	if m.maintenanceServers == nil {
+		m.maintenanceServers = map[string]bool{}
+	}
+	m.maintenanceServers[server] = true
+	var once sync.Once
+	return func() { once.Do(func() { m.mu.Lock(); delete(m.maintenanceServers, server); m.mu.Unlock() }) }, nil
+}
+
+func (m *Manager) LastServerActivity(server string) time.Time {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.serverActivity[server]
 }
 
 func (m *Manager) setHealthyLocked(accountID string, healthy bool) {
