@@ -1,3 +1,11 @@
+# ProPortals PBR repair passes; MachineCraft repair full-stack test — 29 November 2026
+
+PS5 confirms ProPortals local 1.0.2 PBR capability repair restores VV alongside all previously passing add-ons. Applied the independently prepared/scanned MachineCraft local 4.0.1 counterpart on diagnostic Creative only. Two manifests changed: resource pbr capability, addon metadata and matched local version/name/dependencies. All 248 non-manifest MachineCraft files, script API dependencies, UUIDs and engine minimum 1.26.60 unchanged. Deployed files match validated library bytes, full original enabled UUID selection now matches the saved baseline, with ProPortals 1.0.2 and MachineCraft 4.0.1; RG Shader remains off. Both worlds Ready with no pending changes. Survival retains original ProPortals 1.0.0 and MachineCraft 4.0.0; enabled/version state unchanged. Final PS5 both-repairs result pending. Once confirmed, work/restore-creative-validated-repairs.ps1 is prepared to restore exact original-world bytes and original selection with only those two validated version overrides, retaining diagnostic world and checking hashes/Survival state. Original baseline JSON remains unchanged. A current original-world backup is checksum verified on Drive Backup Snapshots/2026-11-29-prizma-isolated-test/OriginalCreativeWorld-before-repairs.zip. Restoration script has NOT run.
+
+Original Creative world remains preserved at backups/prizma-clean-world-20261129-181818/OriginalCreativeWorld; original restoration baseline work/prizma-clean-world-state.json. Earlier ProPortals metadata-only trial failed; original archives retained. Any tested replacement requires a deliberate restoration version plan; original baseline JSON remains unchanged. No application changes: installed/scanned installer remains release-20261129-181749, code ad5315b. Survival excluded from diagnostic changes.
+
+---
+
 # ProPortals PBR capability repair trial — 29 November 2026
 
 User explicitly requested repairing both blockers on the separate diagnostic world. ProPortals local 1.0.2 adds resource capabilities pbr, retaining addon-context metadata and bumped/matched manifest versions; min engine 1.26.30, module UUIDs, script API dependencies and all 18 non-manifest files unchanged. Archive reread/hash checks and Defender passed. Patch SHA256 71544a048857d365898426c70b0682fc96d6998d17595a07723fd837411b7c7c. Creative-only preview/stage/apply completed, PBR declaration/version verified; all passing add-ons remain active, MachineCraft off. Survival retains ProPortals 1.0.0 with unchanged enabled/version state. Both worlds Ready; PS5 result pending. Originals, patch, build recipe, hashes and scan saved in Drive Add-on Compatibility Patches/2026-11-29/ProPortals-PBR-Trial. Independently prepared but NOT APPLIED MachineCraft local 4.0.1 counterpart with pbr + addon metadata and 248 unchanged non-manifest files, scan clear, SHA256 a056c1d939226b07c9f4042d09bfda8d127cfff351d66f06bafad37984973004; artifacts in MachineCraft-PBR-Trial. Original world restoration must deliberately select tested versions or original-assets rollback, never silently change saved baseline pins.
@@ -439,6 +447,7 @@ Main installer remains checksum-verified in Drive at SHA256 98cf413fde1cc9bb13b9
 
 
 Utility-group staging verified 29 November: all 12 utility BP/RP entries enabled, including Grappling Hook BP explicitly because it lacks a UUID dependency link. Both worlds Ready, no pending changes; Survival selected-version/enabled state unchanged. Pre-step state saved under backups/prizma-utilities-20261129-182907. PS5 group check requested.
+
 
 
 
