@@ -47,3 +47,7 @@ After the original-graphics recovery, the user confirmed the sky was still grey.
 The user explicitly approved disabling only Prizma on Creative and left the world for maintenance. The test saves the current selection, cleanly stops Creative, stages only Prizma off, validates no linked changes, applies through the normal transactional backup path, then restarts. World data is not restored or edited. Survival keeps Prizma enabled and its activation files are checked unchanged. Other Creative add-ons remain enabled with the recovered furniture/backpack assets.
 
 This is a temporary diagnostic state. Next: rejoin Creative on PS5 and check whether the sky is normal, and separately whether Vibrant Visuals is available. Do not interpret server readiness as graphics validation. Preserve the user's ability to restore the prior Prizma selection after the test.
+
+## RG Shader follow-up test
+
+The user confirmed Creative still has a grey sky and unavailable Vibrant Visuals with Prizma disabled, then explicitly requested RG Shader be turned back on. Creative was empty and had no pending changes. Enable only the existing locally modified RG Shader Skin Safe (8adcc0c5-8c05-4c3b-b717-58ac09900b36) on Creative using the clean stop/stage/apply/restart path, with current selection saved first and pending-operation scope checked. Keep Prizma off, Survival unchanged, and all custom-source protections intact. This is a user-requested rendering test, not proof of VV compatibility or a confirmed fix. PS5 result pending.

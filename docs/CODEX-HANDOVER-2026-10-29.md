@@ -1,3 +1,10 @@
+# Creative RG Shader test — 29 November 2026
+
+The user confirmed the grey sky and unavailable VV persist with Prizma off, then requested RG Shader be turned back on. Enabled only existing RG Shader Skin Safe UUID 8adcc0c5-8c05-4c3b-b717-58ac09900b36 on Creative through checked single-pack staging, transactional backup and clean restart at 17:57:13.4156049Z. Prizma remains off on Creative; original furniture/backpack graphics remain in place. RG custom-source protection remains intact; no upstream files imported. Survival's activation files and existing process are unchanged, RG off and Prizma on. Current selection backup: C:\MinecraftServers\MultiServer\backups\rg-shader-test-20261129-175643. Both worlds are Ready with no pending changes; PS5 sky/VV test result pending. No fix is established.
+
+This supersedes the previous Creative test selection. World progress is preserved. App/installer remains release-20261129-091745 unchanged. Branch codex/online-private-access; exact documentation revision in Drive CURRENT-VERSION.json.
+
+---
 # Grey sky persists; Creative Prizma isolation — 29 November 2026
 
 The user confirmed the grey sky persisted after original furniture/backpack graphics were restored. No fix is established. Prizma remains a candidate because it overrides vanilla Overworld sky/fog/atmosphere, not a proven cause. The user explicitly approved testing Creative without Prizma and confirmed leaving for maintenance.
@@ -248,6 +255,8 @@ LIVE DEPLOYMENT PENDING: Windows cancelled the administrator launch (operation c
 The user explicitly approved showing the Windows administrator prompt again. Release release-20261030-064914 is now installed; both worlds are running and Ready. The previous pending-deployment note is historical and resolved. Live addons.identify.import correctly found Dynamic Light project 1369480/file 8601053 and preserved both existing entries. The source settings file was byte-identical before and after that live test. Three custom protections remain present; both automatic update preferences remain true. Host-only protection SnapshotMatches=true with no blockers. No live add-on was imported, replaced or staged by these verification calls.
 
 Main installer remains checksum-verified in Drive at SHA256 98cf413fde1cc9bb13b9e2860eff215adbcd5b1ee5165581c38363f4e37d8747. The native recovery tool still matches SHA256 1025dae83e83c578adc3be4754360646ef328b0ff9e549bd82c986fc48c43c0e. Current source/release documentation is published to Drive and GitHub. The last validated full world/configuration snapshot remains the 2026-10-30-005306-auto-updates-enabled capture; this import feature update changed application binaries and documentation while preserving the live game configuration.
+
+
 
 
 
