@@ -94,6 +94,9 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 			host.backendStopping(id)
 		}
 	}, ApplyPending: func(_ context.Context, id string) error {
+		if err := settingsManager.RecoverAchievements(id); err != nil {
+			return err
+		}
 		if err := packManager.Apply(id); err != nil {
 			return err
 		}

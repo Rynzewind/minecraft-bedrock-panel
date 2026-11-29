@@ -149,6 +149,9 @@ func (c *Controller) Handle(ctx context.Context, method string, raw json.RawMess
 	if strings.HasPrefix(method, "migration.") {
 		return c.handleMigration(ctx, method, raw)
 	}
+	if method == "server.achievements.get" || method == "server.achievements.save" {
+		return c.handleAchievements(ctx, method, raw)
+	}
 	switch method {
 	case "player.role.set":
 		var p struct {

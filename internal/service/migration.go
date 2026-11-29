@@ -16,6 +16,9 @@ type migrationJobs interface {
 
 func (c *Controller) SetMigration(m migrationJobs) { c.migration = m }
 func migrationReadMethod(method string) bool {
+	if method == "server.achievements.get" {
+		return true
+	}
 	switch method {
 	case "account.capabilities", "online.status", "online.settings.get", "online.players.list", "online.logs", "online.diagnostics", "online.players.resolve", "addons.credentials.status", "addons.sources.records", "addons.check", "addons.download", "addons.credentials.test", "addons.sources.list", "updates.check", "updates.status", "status.list", "servers.list", "server.progress", "server.logs", "server.settings.get", "packs.list", "packs.pending", "pack.uninstall.preview", "player.reassign.preview", "sessions.list", "migration.status", "migration.cancel":
 		return true
