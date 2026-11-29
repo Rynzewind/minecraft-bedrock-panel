@@ -1,3 +1,10 @@
+# Dynamic Light removal insufficient; smaller utility-group test — 29 November 2026
+
+PS5 confirmed VV still unavailable after disabling only Dynamic Light/Offhand Torch. This does not rule Dynamic Light out as an additional blocker; it shows removing it alone was insufficient. Current next comparison removes Grappling Hook BP/RP and Grave BP/RP, leaving Dynamic Light off. Active separate diagnostic world retains Prizma, Modern Furniture original-graphics BP/RP, Pet Furniture RP, ProPortals BP/RP, OpenBlocks Elevator BP/RP and MachineCraft BP/RP. Creative was empty; normal scoped staging/backups/clean restart. PS5 result pending.
+
+Original Creative world remains preserved under backups/prizma-clean-world-20261129-181818/OriginalCreativeWorld; work/prizma-clean-world-state.json remains its restoration baseline. Survival unchanged. No application or pack file changes; installed release-20261129-181749 and the scanned current installer remain current. Continue dividing the remaining candidates; do not label an individual add-on cleared or proven by this result alone.
+
+---
 # Utility group blocks VV; Dynamic Light isolation — 29 November 2026
 
 User confirmed Vibrant Visuals became unavailable after adding six utility add-ons to the successful Prizma + furniture baseline. This establishes the larger group fails, not which member(s) are responsible. User suspects Dynamic Light and explicitly asked to continue testing.
@@ -322,5 +329,6 @@ Main installer remains checksum-verified in Drive at SHA256 98cf413fde1cc9bb13b9
 
 
 Utility-group staging verified 29 November: all 12 utility BP/RP entries enabled, including Grappling Hook BP explicitly because it lacks a UUID dependency link. Both worlds Ready, no pending changes; Survival selected-version/enabled state unchanged. Pre-step state saved under backups/prizma-utilities-20261129-182907. PS5 group check requested.
+
 
 
