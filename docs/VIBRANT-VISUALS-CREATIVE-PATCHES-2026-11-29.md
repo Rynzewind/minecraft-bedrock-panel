@@ -79,3 +79,7 @@ PS5 reports VV still unavailable with ProPortals + Elevator + MachineCraft on th
 ## ProPortals comparison
 PS5 reports VV unavailable when ProPortals alone is added to the successful Prizma/furniture baseline. Removed its BP/RP for reversal confirmation; result pending. Strongly implicated, not yet proven sole blocker. Metadata-only addon-context patch is a candidate; no patch applied.
 
+
+## ProPortals reversal confirmed and patch candidate
+PS5 confirms VV returns with ProPortals removed. Local 1.0.1 metadata-only BP/RP trial adds product_type=addon, preserves all 18 non-manifest files, engine minimum, UUIDs and script API versions; matched versions updated. Defender clear, preview/update path restricted to diagnostic Creative; Survival stays original 1.0.0. Patch SHA256 6b29bd82cd01f85cac2c61f34cb315d2f0b0f170bb76b04f263870d05ee9ada7. Patched PS5 result pending. Other possible blockers still need testing.
+

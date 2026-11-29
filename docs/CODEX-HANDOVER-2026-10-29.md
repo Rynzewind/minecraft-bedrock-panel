@@ -1,3 +1,16 @@
+# ProPortals confirmed involved; metadata-only patch trial — 29 November 2026
+
+User confirmed VV returned after removing ProPortals from the same separate diagnostic world. Sequence: Prizma + furniture worked; adding only ProPortals disabled VV; removing ProPortals restored VV. This confirms ProPortals is involved in this combination, not that all untested/removed add-ons are compatible or that it is the sole blocker.
+
+Prepared ProPortals local 1.0.1 BP/RP metadata-only trial: metadata.product_type=addon in both manifests, local names/header/module versions and matching paired dependency version. No PBR flags, minimum engine or script API versions changed. All 18 non-manifest files independently verified byte-identical to original 1.0.0 (scripts, textures, models, block definitions). Both archives reread/hashed; Defender folder scan found no threats. Patched archive SHA256 6b29bd82cd01f85cac2c61f34cb315d2f0b0f170bb76b04f263870d05ee9ada7; exact original bundle SHA256 6134cc27ceaf3ec7343c1c6750b78741f17cfb5acbf02f7adde55986c667cd1c.
+
+Applying only on Creative's separate diagnostic world using normal update controls. Since the updater requires an enabled target, first enabled original ProPortals and applied while stopped, then obtained a fresh Creative-only 1.0.1 preview, staged/applied it, with one restart after both applications. Source records for both ProPortals UUIDs marked locally_modified to prevent automatic replacement of the trial; source links/notes preserved. Survival remains pinned to original 1.0.0, enabled, with enabled/version state checked unchanged. PS5 patched result pending; no success claim yet.
+
+Artifacts/build recipe/verification/scan are checksum-verified on G:\My Drive\Minecraft Server Setup\Add-on Compatibility Patches\2026-11-29\ProPortals-Addon-Context. Runtime work/apply-proportals-context.ps1 and work/proportals-context-result.json record deployment. Original Creative world remains preserved in backups/prizma-clean-world-20261129-181818/OriginalCreativeWorld, original selection/version baseline work/prizma-clean-world-state.json unchanged. IMPORTANT: latest ProPortals library version now differs from original baseline; restore script has a preflight that refuses automatic restoration until choosing the validated patched version or an original-assets rollback with a fresh version. Do not silently overwrite original version pins or live shared state.json. Original 1.0.0 library bytes and archives retained. No panel application changes; installed/scanned installer release 181749 remains current.
+
+Reference: https://learn.microsoft.com/minecraft/creator/reference/content/addonsreference/examples/addonmanifest documents product_type=addon as pack context metadata that should not change in-game functionality; the actual VV effect still requires this PS5 test.
+
+---
 # ProPortals-only addition fails; reversal confirmation — 29 November 2026
 
 PS5 reported VV unavailable with only ProPortals added to the previously successful Prizma + furniture baseline. Removed just ProPortals BP/RP on the same separate diagnostic world for reversal confirmation; all other utility candidates remain off. Creative empty before change; clean restart at 18:48:38.155843Z. Survival retains ProPortals and its activation files are unchanged. PS5 confirmation pending; treat ProPortals as strongly implicated, not conclusively the only blocker.
@@ -345,6 +358,7 @@ Main installer remains checksum-verified in Drive at SHA256 98cf413fde1cc9bb13b9
 
 
 Utility-group staging verified 29 November: all 12 utility BP/RP entries enabled, including Grappling Hook BP explicitly because it lacks a UUID dependency link. Both worlds Ready, no pending changes; Survival selected-version/enabled state unchanged. Pre-step state saved under backups/prizma-utilities-20261129-182907. PS5 group check requested.
+
 
 
 
