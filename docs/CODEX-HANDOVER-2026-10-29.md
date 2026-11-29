@@ -1,3 +1,12 @@
+# Survival achievement tracking — 29 November 2026
+
+The user requested a live checkbox that reflects changes made in-game and allows restoration afterwards. The Servers page now includes a read-only three-state Survival achievement flag indicator and a Change button that opens Survival's existing achievement controls independently of the selected row. It polls server.achievements.get in the normal two-second panel refresh. Successful observations show enabled/disabled, check time and world-save time. Read failures, disconnection and missing timestamps show Unknown rather than a stale checked or false disabled state. Detected enabled/disabled transitions are written once to Activity. Checkbox refreshes have no write handler.
+
+The source is the current saved level.dat flags plus server.properties, not a hard-coded preference or a claim that an Xbox award unlocked. In-memory game changes become detectable after Bedrock saves them. The world-file identity, size and modification time are checked around the read; concurrent saves produce a retry/Unknown state. Restoring remains a deliberate backed-up action while Survival is stopped, not an automatic reversal of another player's changes.
+
+Tests cover an external saved creative-history change, read-only status, observation timestamps, checked/unchecked/unknown UI states, error handling, no duplicate Activity messages, and the indicator remaining read-only. Focused tests passed; full build, installer and deployment are in progress. This combined release supersedes the earlier achievement-toggle package that was waiting for Windows approval. The Vibrant Visuals audit and the user's refusal to change pack selections remain in force.
+
+---
 # Achievement toggle and Vibrant Visuals audit — 29 November 2026
 
 The user explicitly requested a toggle to restore achievements after temporary Creative work in the same Survival world and reported that the manual reset worked previously. This authorizes narrow world-metadata editing for this feature; older content-pack design prohibitions on level.dat edits do not apply to this explicitly requested operation.

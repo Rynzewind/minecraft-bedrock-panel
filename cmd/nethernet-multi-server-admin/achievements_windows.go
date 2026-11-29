@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"github.com/lxn/walk"
 	. "github.com/lxn/walk/declarative"
 	"nethernet-multi-server/internal/serversettings"
@@ -13,6 +14,46 @@ func (a *adminWindow) openAchievements() {
 		walk.MsgBox(a.mw, "Achievements", "Select a server first.", walk.MsgBoxIconInformation)
 		return
 	}
+	a.openAchievementsFor(row)
+}
+
+func (a *adminWindow) openSurvivalAchievements() {
+	for _, row := range a.serverModel.rows {
+		if row.ID == "survival" {
+			a.openAchievementsFor(row)
+			return
+		}
+	}
+	walk.MsgBox(a.mw, "Achievements", "Survival status is unavailable. Wait for the panel to reconnect.", walk.MsgBoxIconInformation)
+}
+
+func (a *adminWindow) applyAchievementStatus(status serversettings.AchievementStatus, err error) {
+	if a.survivalAchievementCheck == nil || a.survivalAchievementInfo == nil {
+		return
+	}
+	if err != nil || status.CheckedAt.IsZero() {
+		a.survivalAchievementCheck.SetCheckState(walk.CheckIndeterminate)
+		a.survivalAchievementInfo.SetText("Unknown — waiting for a successful check")
+		a.survivalAchievementKnown = false
+		return
+	}
+	state := walk.CheckUnchecked
+	word := "disabled"
+	if status.Enabled {
+		state = walk.CheckChecked
+		word = "enabled"
+	}
+	a.survivalAchievementCheck.SetCheckState(state)
+	a.survivalAchievementInfo.SetText(fmt.Sprintf("Saved flags %s · checked %s · world saved %s", word, status.CheckedAt.Local().Format("15:04:05"), status.SavedAt.Local().Format("15:04:05")))
+	a.survivalAchievementCheck.SetToolTipText("Read-only status, checked every two seconds. In-game changes appear after the world saves. Use Change to restore flags while Survival is stopped.")
+	if a.survivalAchievementKnown && a.survivalAchievementEnabled != status.Enabled {
+		a.appendEvent("Survival achievement flags changed: " + word + " (latest saved world/settings check)")
+	}
+	a.survivalAchievementKnown = true
+	a.survivalAchievementEnabled = status.Enabled
+}
+
+func (a *adminWindow) openAchievementsFor(row ServerRow) {
 	ctx, cancel := timeoutContext()
 	defer cancel()
 	var current serversettings.AchievementStatus

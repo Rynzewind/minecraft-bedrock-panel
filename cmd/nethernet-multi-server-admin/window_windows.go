@@ -103,6 +103,10 @@ type windowSpec struct{ HasAccountPool, HasConsoleUsers, HasStartStopControl boo
 func mainWindowSpec() windowSpec { return windowSpec{HasAccountPool: true, HasConsoleUsers: true} }
 
 type adminWindow struct {
+	survivalAchievementCheck                                           *walk.CheckBox
+	survivalAchievementInfo                                            *walk.TextLabel
+	survivalAchievementKnown                                           bool
+	survivalAchievementEnabled                                         bool
 	online                                                             *onlinePage
 	trayCreate                                                         func(walk.Form) (*walk.NotifyIcon, error)
 	trayFailures                                                       int
@@ -226,7 +230,7 @@ func (a *adminWindow) create() error {
 		PushButton{AssignTo: &a.broadcasterToggle, Text: "Broadcasters (collapsed)", OnClicked: func() { a.toggleAccountSection(true) }}, broadcasterTable, VSpacer{}}
 	consoleUsers.Children = append(consoleUsers.Children, VSpacer{})
 	accountsPage := TabPage{Title: "Accounts", Layout: VBox{}, Children: []Widget{HSplitter{Children: []Widget{accountPool, consoleUsers}}}}
-	serversPage := TabPage{Title: "Servers", Layout: VBox{}, Children: []Widget{TableView{MinSize: Size{Height: 120}, AssignTo: &a.servers, Model: &a.serverModel, AlternatingRowBG: true, LastColumnStretched: true, Columns: []TableViewColumn{{Title: "Server", Width: 260}, {Title: "State", Width: 120}, {Title: "Players", Width: 70}, {Title: "PID", Width: 90}, {Title: "Changes", Width: 130}}, OnCurrentIndexChanged: a.updateManagementActions}, Composite{Layout: HBox{MarginsZero: true, Spacing: 6}, Children: []Widget{PushButton{AssignTo: &a.start, Text: "Start", Background: SolidColorBrush{Color: walk.RGB(120, 200, 120)}, OnClicked: func() { a.serverAction("server.start") }}, PushButton{AssignTo: &a.stop, Text: "Stop", Background: SolidColorBrush{Color: walk.RGB(220, 120, 120)}, OnClicked: func() { a.serverAction("server.stop") }}, PushButton{AssignTo: &a.restart, Text: "Restart", Background: SolidColorBrush{Color: walk.RGB(235, 190, 90)}, OnClicked: func() { a.serverAction("server.restart") }}, PushButton{AssignTo: &a.serverSettingsButton, Text: "Settings...", ToolTipText: "Server Settings", OnClicked: a.openServerSettings}, PushButton{Text: "Achievements...", OnClicked: a.openAchievements}}}, Composite{Layout: HBox{MarginsZero: true, Spacing: 6}, Children: []Widget{PushButton{AssignTo: &a.startAll, Text: "Start All Servers", OnClicked: func() { a.allServerAction("server.start") }}, PushButton{AssignTo: &a.stopAll, Text: "Stop All Servers", OnClicked: func() { a.allServerAction("server.stop") }}, PushButton{AssignTo: &a.restartAll, Text: "Restart All Servers", OnClicked: func() { a.allServerAction("server.restart") }}}}, TextEdit{AssignTo: &a.serverLog, ReadOnly: true, MinSize: Size{Height: 32}, MaxSize: Size{Height: 48}}}}
+	serversPage := TabPage{Title: "Servers", Layout: VBox{}, Children: []Widget{Composite{Layout: HBox{MarginsZero: true}, Children: []Widget{CheckBox{AssignTo: &a.survivalAchievementCheck, Text: "Survival achievement flags enabled", Tristate: true, Enabled: false}, TextLabel{AssignTo: &a.survivalAchievementInfo, Text: "Waiting for achievement status...", StretchFactor: 1}, PushButton{Text: "Change...", OnClicked: a.openSurvivalAchievements}}}, TableView{MinSize: Size{Height: 120}, AssignTo: &a.servers, Model: &a.serverModel, AlternatingRowBG: true, LastColumnStretched: true, Columns: []TableViewColumn{{Title: "Server", Width: 260}, {Title: "State", Width: 120}, {Title: "Players", Width: 70}, {Title: "PID", Width: 90}, {Title: "Changes", Width: 130}}, OnCurrentIndexChanged: a.updateManagementActions}, Composite{Layout: HBox{MarginsZero: true, Spacing: 6}, Children: []Widget{PushButton{AssignTo: &a.start, Text: "Start", Background: SolidColorBrush{Color: walk.RGB(120, 200, 120)}, OnClicked: func() { a.serverAction("server.start") }}, PushButton{AssignTo: &a.stop, Text: "Stop", Background: SolidColorBrush{Color: walk.RGB(220, 120, 120)}, OnClicked: func() { a.serverAction("server.stop") }}, PushButton{AssignTo: &a.restart, Text: "Restart", Background: SolidColorBrush{Color: walk.RGB(235, 190, 90)}, OnClicked: func() { a.serverAction("server.restart") }}, PushButton{AssignTo: &a.serverSettingsButton, Text: "Settings...", ToolTipText: "Server Settings", OnClicked: a.openServerSettings}, PushButton{Text: "Achievements...", OnClicked: a.openAchievements}}}, Composite{Layout: HBox{MarginsZero: true, Spacing: 6}, Children: []Widget{PushButton{AssignTo: &a.startAll, Text: "Start All Servers", OnClicked: func() { a.allServerAction("server.start") }}, PushButton{AssignTo: &a.stopAll, Text: "Stop All Servers", OnClicked: func() { a.allServerAction("server.stop") }}, PushButton{AssignTo: &a.restartAll, Text: "Restart All Servers", OnClicked: func() { a.allServerAction("server.restart") }}}}, TextEdit{AssignTo: &a.serverLog, ReadOnly: true, MinSize: Size{Height: 32}, MaxSize: Size{Height: 48}}}}
 	packsPage := TabPage{Title: "Content Packs", Layout: VBox{}, Children: []Widget{
 		TextLabel{Text: "Import add-ons downloaded separately, then enable them for either server. Changes are safely staged until Apply or Restart."},
 		TableView{AssignTo: &a.packs, MinSize: Size{Height: 160}, StretchFactor: 1, Model: &a.packModel, MultiSelection: true, AlternatingRowBG: true, LastColumnStretched: true, Columns: []TableViewColumn{{Title: "Pack", Width: 190}, {Title: "Type", Width: 75}, {Title: "Version", Width: 75}, {Title: "UUID", Width: 245}, {Title: "Creative", Width: 150}, {Title: "Survival", Width: 150}}, OnCurrentIndexChanged: a.updateManagementActions, OnSelectedIndexesChanged: a.updateManagementActions},
@@ -304,12 +308,15 @@ func (a *adminWindow) refresh() {
 		var onlineStatuses []online.Status
 		var automatic autoupdate.Settings
 		var automaticErr error
+		var achievementStatus serversettings.AchievementStatus
+		var achievementErr error
 		if err == nil {
 			err = a.client.Call(ctx, "servers.list", struct{}{}, &serverStatuses)
 			_ = a.client.Call(ctx, "packs.list", struct{}{}, &storedPacks)
 			_ = a.client.Call(ctx, "sessions.list", map[string]int{"limit": 1000}, &sessionEvents)
 			_ = a.client.Call(ctx, "online.status", struct{}{}, &onlineStatuses)
 			automaticErr = a.client.Call(ctx, "updates.auto.get", struct{}{}, &automatic)
+			achievementErr = a.client.Call(ctx, "server.achievements.get", map[string]string{"server_id": "survival"}, &achievementStatus)
 		}
 		if a.closed.Load() || seq != a.refreshSeq.Load() {
 			return
@@ -322,6 +329,7 @@ func (a *adminWindow) refresh() {
 			selectedAccountID, selectedPlayerXUID, selectedServerID, selectedPackUUIDs := a.selectedStableIDs()
 			a.lastError = ""
 			a.state = BuildViewState(status)
+			a.applyAchievementStatus(achievementStatus, achievementErr)
 			if a.updates != nil && automaticErr == nil {
 				a.updates.applyAutomatic(automatic)
 			}
@@ -723,6 +731,7 @@ func (a *adminWindow) uninstallPack() {
 	a.call("pack.uninstall_many", params, fmt.Sprintf("%d linked pack(s) uninstalled", len(plan)))
 }
 func (a *adminWindow) applyDisconnected(err error) {
+	a.applyAchievementStatus(serversettings.AchievementStatus{}, err)
 	a.state = ViewState{}
 	a.status.SetText("Server administrator connection unavailable - server may be stopped or running an older build")
 	a.serverSummary.SetText("Creative: -  |  Survival: -  |  Active: -")

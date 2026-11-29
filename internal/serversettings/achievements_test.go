@@ -96,6 +96,31 @@ func TestAchievementToggleBacksUpAndPreservesWorld(t *testing.T) {
 		t.Fatal(status, e)
 	}
 }
+
+func TestAchievementStatusDetectsExternallySavedChangesWithoutWriting(t *testing.T) {
+	m, level, _, _ := achievementFixture(t)
+	if _, err := m.SetAchievements(context.Background(), "survival", true); err != nil {
+		t.Fatal(err)
+	}
+	on, err := m.Achievements("survival")
+	if err != nil || !on.Enabled || on.CheckedAt.IsZero() || on.SavedAt.IsZero() {
+		t.Fatal(on, err)
+	}
+	b, _ := os.ReadFile(level)
+	n, _ := readAchievementNBT(b)
+	n.b[n.fields["hasBeenLoadedInCreative"]] = 1
+	if err := os.WriteFile(level, n.b, 0600); err != nil {
+		t.Fatal(err)
+	}
+	off, err := m.Achievements("survival")
+	if err != nil || off.Enabled {
+		t.Fatal("external change missed", off, err)
+	}
+	after, _ := os.ReadFile(level)
+	if !bytes.Equal(after, n.b) {
+		t.Fatal("status check changed world metadata")
+	}
+}
 func TestAchievementInvalidAndCancelledChangesAreReadOnly(t *testing.T) {
 	m, level, props, original := achievementFixture(t)
 	p, _ := os.ReadFile(props)

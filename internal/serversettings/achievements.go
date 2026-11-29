@@ -18,9 +18,11 @@ import (
 )
 
 type AchievementStatus struct {
-	Enabled bool   `json:"enabled"`
-	Backup  string `json:"backup,omitempty"`
-	Message string `json:"message"`
+	Enabled   bool      `json:"enabled"`
+	Backup    string    `json:"backup,omitempty"`
+	Message   string    `json:"message"`
+	CheckedAt time.Time `json:"checked_at"`
+	SavedAt   time.Time `json:"saved_at"`
 }
 type achievementTransaction struct {
 	Backup                          string
@@ -86,6 +88,10 @@ func (m *Manager) Achievements(id string) (AchievementStatus, error) {
 	} else if !os.IsNotExist(e) {
 		return AchievementStatus{}, e
 	}
+	before, e := os.Stat(level)
+	if e != nil {
+		return AchievementStatus{}, e
+	}
 	b, e := readAchievementFile(level)
 	if e != nil {
 		return AchievementStatus{}, e
@@ -99,7 +105,14 @@ func (m *Manager) Achievements(id string) (AchievementStatus, error) {
 		return AchievementStatus{}, e
 	}
 	v := parseProperties(string(p))
-	return AchievementStatus{Enabled: n.enabled() && !boolValue(v, "allow-cheats", false) && textValue(v, "gamemode", "survival") == "survival", Message: "On restores Survival and disables cheats. Off allows cheats for Creative work. Stop this server before applying. Builds and inventories are retained; On forces Survival when players next join."}, nil
+	info, e := os.Stat(level)
+	if e != nil {
+		return AchievementStatus{}, e
+	}
+	if !os.SameFile(before, info) || !before.ModTime().Equal(info.ModTime()) || before.Size() != info.Size() {
+		return AchievementStatus{}, errors.New("world saved during achievement check; retry")
+	}
+	return AchievementStatus{Enabled: n.enabled() && !boolValue(v, "allow-cheats", false) && textValue(v, "gamemode", "survival") == "survival", CheckedAt: time.Now().UTC(), SavedAt: info.ModTime().UTC(), Message: "On restores Survival and disables cheats. Off allows cheats for Creative work. Stop this server before applying. Builds and inventories are retained; On forces Survival when players next join."}, nil
 }
 func (m *Manager) achievementJournal(id string) string {
 	return filepath.Join(m.root, "achievement-"+id+".json")
