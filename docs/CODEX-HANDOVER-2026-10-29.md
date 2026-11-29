@@ -1,3 +1,11 @@
+# Storage cameras airplanes backpacks pass; final unverified group — 29 November 2026
+
+PS5 confirms VV available with Simple Storage, Security Cameras, Airplanes and original-graphics Better Backpacks local 1.10.3 together on the Prizma/furniture baseline. Current separate-world diagnostic removes that group and adds Myths and Magic BP/RP, BioScape BP/RP, Vein Miner BP and Leaves Decay BP. Exact desired selection and Survival state verified; both worlds Ready with no pending changes. ProPortals and MachineCraft remain excluded. These four are the last unverified original add-ons; group PS5 result pending. If it passes, verify all passing add-ons together before restoring the original Creative world.
+
+Original Creative world remains preserved at backups/prizma-clean-world-20261129-181818/OriginalCreativeWorld; original restoration baseline work/prizma-clean-world-state.json. ProPortals failed local metadata trial stays disabled and needs original-assets rollback/version choice before restoration. No application changes: installed/scanned installer remains release-20261129-181749, code ad5315b. Survival excluded from diagnostic changes.
+
+---
+
 # Grave passes VV; four-addon group test — 29 November 2026
 
 PS5 confirms VV available with Grave BP/RP added alone to the known-working Prizma/furniture baseline. Current separate-world diagnostic removes Grave and adds Simple Storage, Security Cameras, Airplanes and Better Backpacks (original graphics local 1.10.3), with both BP/RP for each. Exact desired selection and Survival state verified; both worlds Ready with no pending changes. ProPortals and MachineCraft remain excluded. Group PS5 result pending; split the group if unavailable. Eight original add-ons remain unverified including these four; remaining others are Myths and Magic, BioScape, Vein Miner and Leaves Decay.
@@ -407,6 +415,7 @@ Main installer remains checksum-verified in Drive at SHA256 98cf413fde1cc9bb13b9
 
 
 Utility-group staging verified 29 November: all 12 utility BP/RP entries enabled, including Grappling Hook BP explicitly because it lacks a UUID dependency link. Both worlds Ready, no pending changes; Survival selected-version/enabled state unchanged. Pre-step state saved under backups/prizma-utilities-20261129-182907. PS5 group check requested.
+
 
 
 
