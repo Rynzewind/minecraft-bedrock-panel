@@ -59,3 +59,7 @@ The user found sky rendering was switched off in Minecraft settings. The grey sk
 ## Isolated test result
 PS5 confirms VV works with Prizma alone. Original Creative world was verified/restored after that test. User approved continued grouped testing. A separate diagnostic world now has Prizma plus Modern Furniture (original graphics) and Pet Furniture only. Original world retained privately; group result pending. No individual blocker established yet.
 
+
+## Furniture group result
+PS5 confirms VV works with Prizma plus original-graphics Modern Furniture and Pet Furniture. Their missing declarations did not block this combination. Next test adds six utility add-ons: ProPortals, OpenBlocks Elevator, MachineCraft, Grappling Hook, Dynamic Light/Offhand Torch and Grave. Same separate diagnostic world; original world remains preserved. Utility-group result pending.
+

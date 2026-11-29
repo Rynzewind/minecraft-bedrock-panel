@@ -1,3 +1,12 @@
+# Furniture group passed; utility-group VV test — 29 November 2026
+
+PS5 user confirmed the separate world with Prizma + Modern Furniture (original graphics 1.0.3 BP/RP) + Pet Furniture RP works. These furniture packs are not demonstrated blockers in that combination, despite missing PBR/addon declarations. Do not automatically patch every missing declaration as a fix.
+
+Continuing the user-authorized grouped isolation on the SAME separate diagnostic world: adding ProPortals, OpenBlocks Elevator, MachineCraft, Grappling Hook, Dynamic Light/Offhand Torch and Grave (paired BP/RP each). Creative was empty with no pending changes; uses clean stop/stage/apply/restart, with pending operations restricted to these UUIDs and Survival enabled/version state checked unchanged. Original Creative world remains untouched at C:\MinecraftServers\MultiServer\backups\prizma-clean-world-20261129-181818\OriginalCreativeWorld. Latest ORIGINAL baseline remains work/prizma-clean-world-state.json; do not overwrite it with a diagnostic selection. Utility-group outcome pending; split this group if it disables VV. If it passes, continue remaining groups. Prizma-only and furniture-group successes are actual PS5 observations.
+
+Achievement clipping fix is already installed and verified in release-20261129-181749, code ad5315b; no application changes in this diagnostic step, latest installer remains current. Original world must be restored using the preserved baseline after testing; do not promote temporary diagnostic selections to Survival.
+
+---
 # Achievement clipping release — 29 November 2026
 
 User screenshot confirmed the checkbox caption itself was clipped beside the saved-state details. The Servers page now gives the read-only checkbox a 340-DIP minimum width and stretch, with Change at the right; saved-state text has its own full-width row below. Native regression verifies caption width and full-row status height at an 850x600 window. No achievement/cleanup behavior changed.
@@ -300,4 +309,8 @@ Main installer remains checksum-verified in Drive at SHA256 98cf413fde1cc9bb13b9
 
 
 
+
+
+
+Utility-group staging verified 29 November: all 12 utility BP/RP entries enabled, including Grappling Hook BP explicitly because it lacks a UUID dependency link. Both worlds Ready, no pending changes; Survival selected-version/enabled state unchanged. Pre-step state saved under backups/prizma-utilities-20261129-182907. PS5 group check requested.
 
