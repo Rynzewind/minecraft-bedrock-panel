@@ -50,6 +50,7 @@ type Manager struct {
 	s          Supervisor
 	busy       bool
 	status     Status
+	resume     *Status
 }
 
 func New(root, path string, s Supervisor) *Manager {
@@ -59,6 +60,10 @@ func New(root, path string, s Supervisor) *Manager {
 		if json.Unmarshal(b, &m.status) != nil {
 			m.status = Status{Phase: "recovery", Done: true, Recovery: true, Message: "Update journal is unreadable. Review backups before starting servers."}
 		} else if !m.status.Done {
+			if m.status.Phase == "backup" && m.status.Backup != "" {
+				previous := m.status
+				m.resume = &previous
+			}
 			m.status.Done = true
 			m.status.Recovery = m.status.Phase == "installing" || m.status.Phase == "starting" || m.status.Phase == "recovering"
 			m.status.Phase = "interrupted"
@@ -67,6 +72,9 @@ func New(root, path string, s Supervisor) *Manager {
 				m.status.Message = "Update interrupted. Servers must remain stopped until recovery is reviewed."
 			}
 			m.save()
+		} else if m.status.Phase == "interrupted" && !m.status.Recovery && !m.status.Opened && m.status.Backup != "" {
+			previous := m.status
+			m.resume = &previous
 		}
 	} else if !errors.Is(e, os.ErrNotExist) {
 		m.status = Status{Phase: "recovery", Done: true, Recovery: true, Message: e.Error()}
@@ -421,7 +429,11 @@ func (m *Manager) apply(ctx context.Context, r Release, data []byte) (err error)
 		return e
 	}
 	for _, s := range cfg.Servers {
-		if e = copyTree(s.Process.WorkingDirectory, filepath.Join(backup, "servers", s.ID)); e != nil {
+		destination := filepath.Join(backup, "servers", s.ID)
+		if m.reuseServerBackup(r, hash, s.ID, s.Process.WorkingDirectory, destination) {
+			continue
+		}
+		if e = copyTree(s.Process.WorkingDirectory, destination); e != nil {
 			return e
 		}
 	}
@@ -431,7 +443,11 @@ func (m *Manager) apply(ctx context.Context, r Release, data []byte) (err error)
 	for _, name := range []string{"account-store", "identities", "content-staging", "server-settings", "player-permissions"} {
 		src := filepath.Join(m.root, "MultiServer", name)
 		if _, e = os.Stat(src); e == nil {
-			if e = copyTree(src, filepath.Join(backup, "panel-data", name)); e != nil {
+			copyPanel := copyTree
+			if name == "content-staging" {
+				copyPanel = copyCurrentContentLibrary
+			}
+			if e = copyPanel(src, filepath.Join(backup, "panel-data", name)); e != nil {
 				return e
 			}
 		} else if !os.IsNotExist(e) {

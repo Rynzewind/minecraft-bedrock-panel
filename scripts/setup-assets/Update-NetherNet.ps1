@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([string]$ServerRoot='C:\MinecraftServers',[string]$PackageRoot=(Split-Path $PSScriptRoot -Parent),[string]$ResultPath)
+param([string]$ServerRoot='C:\MinecraftServers',[string]$PackageRoot=(Split-Path $PSScriptRoot -Parent),[string]$ResultPath,[string[]]$ResumeServerIDs=@(),[switch]$ResumeInterrupted)
 $ErrorActionPreference='Stop'
 trap { if($ResultPath){[IO.File]::WriteAllText($ResultPath,(@{success=$false;message=$_.Exception.Message}|ConvertTo-Json))}; exit 1 }
 . (Join-Path $PSScriptRoot 'Runtime-Operations.ps1')
@@ -17,6 +17,10 @@ $cfg=Get-Content -LiteralPath (Join-Path $multi 'config.json') -Raw|ConvertFrom-
 $transition=@($cfg.servers|Where-Object {$_.protocol -ne $probe.protocol}).Count -gt 0
 $statuses=@(Invoke-NNAdmin 'servers.list')
 $running=@($statuses|Where-Object State -eq 'running'|ForEach-Object ID)
+if($ResumeServerIDs.Count){
+ if(@($ResumeServerIDs|Where-Object {$_ -notin @($cfg.servers|ForEach-Object id)}).Count){throw 'Unknown server requested for resume.'}
+ $running=@($ResumeServerIDs|Select-Object -Unique)
+}
 if(@($statuses|Where-Object {$_.Players -gt 0 -or $_.State -notin @('running','stopped','failed')}).Count){throw 'Wait until everyone has left and the servers are ready or stopped.'}
 if($transition){
  $check=Invoke-NNAdmin 'updates.check'
@@ -26,7 +30,12 @@ if($transition){
 # Check every payload and installation state before stopping any process.
 & (Join-Path $PackageRoot 'update-panel.ps1') -ServerRoot $ServerRoot -PackageRoot $PackageRoot -CheckOnly
 $marker=Join-Path $ServerRoot 'network-maintenance'
-if(Test-Path -LiteralPath $marker){throw 'Another maintenance operation is pending. Review it before updating.'}
+if(Test-Path -LiteralPath $marker){
+ $journal=Get-Content -LiteralPath (Join-Path $multi 'server-update.json') -Raw|ConvertFrom-Json
+ if(-not $ResumeInterrupted -or $journal.phase -ne 'interrupted' -or $journal.recovery -or @($statuses|Where-Object State -ne 'stopped').Count -or (Get-Content -LiteralPath $marker -Raw) -notlike 'NetherNet update in progress.*'){
+  throw 'Another maintenance operation is pending. Review it before updating.'
+ }
+}
 [IO.File]::WriteAllText($marker,'NetherNet update in progress. Do not automatically start the servers until complete.')
 try{
  & (Join-Path $PackageRoot 'update-panel.ps1') -ServerRoot $ServerRoot -PackageRoot $PackageRoot -LeaveServersStopped
