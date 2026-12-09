@@ -195,7 +195,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		return 1
 	}
 
-	logger := slog.New(slog.NewTextHandler(stdout, &slog.HandlerOptions{Level: slog.LevelInfo}))
+	logger := proxyservice.ConnectionDiagnosticsLogger(slog.New(slog.NewTextHandler(stdout, &slog.HandlerOptions{Level: slog.LevelInfo})), filepath.Join(filepath.Dir(configPath), "online", "diagnostics", "connections.log"))
 	service := lan.New(conn, advertisements, logger)
 	targets, err := startListeners(ctx, service, cfg.Servers, identitystore.Store{Directory: config.IdentityDirectory(configPath)}, logger)
 	if err != nil {

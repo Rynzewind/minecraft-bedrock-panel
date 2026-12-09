@@ -61,6 +61,10 @@ func StartListeners(ctx context.Context, service *lan.Service, servers []config.
 	}
 	targets := make([]Target, 0, len(servers))
 	for _, server := range servers {
+		if _, err := activeResourcePacks(server); err != nil {
+			CloseTargets(targets)
+			return nil, fmt.Errorf("prepare resource packs for %s: %w", server.Name, err)
+		}
 		networkID, err := server.ParsedNetworkID()
 		if err != nil {
 			CloseTargets(targets)
@@ -105,7 +109,7 @@ type resourcePackActivation struct {
 	Version [3]int `json:"version"`
 }
 
-func activeResourcePacks(server config.Server) ([]*resource.Pack, error) {
+func loadActiveResourcePacks(server config.Server) ([]*resource.Pack, error) {
 	if server.Process == nil {
 		return nil, nil
 	}
@@ -159,6 +163,7 @@ func texturePacksRequired(server config.Server) bool {
 func listenerConfig(_ context.Context, key *ecdsa.PrivateKey, log *slog.Logger) nethernet.ListenConfig {
 	var settings webrtc.SettingEngine
 	settings.SetNetworkTypes(netherNetNetworkTypes())
+	settings.LoggerFactory = transportDiagnosticFactory{log}
 	return nethernet.ListenConfig{
 		Log:            log,
 		API:            webrtc.NewAPI(webrtc.WithSettingEngine(settings)),

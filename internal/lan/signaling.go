@@ -48,6 +48,9 @@ func (e *signalingEndpoint) Signal(ctx context.Context, signal *nethernet.Signal
 	if !ok {
 		return fmt.Errorf("no address found for network ID: %d", clientID)
 	}
+	if e.service.reliable.known(clientID, e.networkID) {
+		return e.service.reliable.send(ctx, e.service.ctx, e.service.conn, addr, clientID, e.networkID, signal.String())
+	}
 	payload := netherdiscovery.Marshal(&netherdiscovery.MessagePacket{RecipientID: clientID, Data: signal.String()}, e.networkID)
 	_, err = e.service.conn.WriteTo(payload, addr)
 	return err

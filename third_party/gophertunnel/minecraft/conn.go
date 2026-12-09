@@ -677,6 +677,7 @@ func (conn *Conn) receive(data []byte) error {
 		if err != nil {
 			return err
 		}
+		conn.log.Debug("client disconnect received", "disconnect_reason", pks[0].(*packet.Disconnect).Reason)
 		_ = conn.close(conn.wrap(DisconnectError(pks[0].(*packet.Disconnect).Message), "receive"))
 		return nil
 	}
@@ -1122,6 +1123,7 @@ func (conn *Conn) hasPack(uuid string, version string, hasBehaviours bool) bool 
 // handleResourcePackClientResponse handles an incoming resource pack client response packet. The packet is
 // handled differently depending on the response.
 func (conn *Conn) handleResourcePackClientResponse(pk *packet.ResourcePackClientResponse) error {
+	conn.log.Debug("resource pack response received", "pack_response", pk.Response)
 	switch pk.Response {
 	case packet.PackResponseRefused:
 		// Even though this response is never sent, we handle it appropriately in case it is changed to work

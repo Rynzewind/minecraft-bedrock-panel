@@ -7,7 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
-	"log/slog"
+
 	"net"
 	"net/http"
 	"strconv"
@@ -341,6 +341,7 @@ type runtimeFactory func(context.Context, bootstrap, *peer) (runtimeService, err
 
 func runtimeConfig(b bootstrap, p *peer) broadcaster.Config {
 	client := &http.Client{Timeout: 30 * time.Second}
+	logger := workerDiagnosticLog(b.ServerID)
 	worldType := broadcaster.WorldTypeSurvival
 	switch b.GameType {
 	case "creative":
@@ -356,11 +357,13 @@ func runtimeConfig(b bootstrap, p *peer) broadcaster.Config {
 		Server:        broadcaster.ServerInfo{Host: b.GatewayHost, Port: b.GatewayPort},
 		Status:        broadcaster.Status{WorldName: b.WorldName, HostName: b.WorldName, WorldType: worldType, MaxPlayers: b.MaxPlayers, Broadcast: int32(broadcaster.BroadcastSettingFriendsOnly)},
 		Relay:         nil, FriendSync: nil,
-		Log: slog.New(slog.NewTextHandler(io.Discard, nil)), HTTPClient: client,
-		ListenConfig: minecraft.ListenConfig{AuthenticationDisabled: false, HTTPClient: client, Allow: func(_ net.Addr, id login.IdentityData, _ login.ClientData) (string, bool) {
+		Log: logger, HTTPClient: client,
+		ListenConfig: minecraft.ListenConfig{AuthenticationDisabled: false, ErrorLog: logger, HTTPClient: client, Allow: func(_ net.Addr, id login.IdentityData, _ login.ClientData) (string, bool) {
 			if !p.authorize(id.XUID) {
+				logger.Info("minecraft login denied")
 				return "Online access denied.", false
 			}
+			logger.Info("minecraft login authorized")
 			return "", true
 		}},
 	}
@@ -428,4 +431,3 @@ func runWorker(ctx context.Context, in io.Reader, out io.Writer, factory runtime
 	p.event("stopped")
 	return 0
 }
-

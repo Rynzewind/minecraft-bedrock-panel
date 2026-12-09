@@ -30,6 +30,7 @@ type Service struct {
 	endpointsMu    sync.RWMutex
 	clients        map[uint64]net.Addr
 	clientsMu      sync.RWMutex
+	reliable       *reliableState
 }
 
 func New(conn net.PacketConn, advertisements []Advertisement, logger *slog.Logger) *Service {
@@ -45,6 +46,7 @@ func New(conn net.PacketConn, advertisements []Advertisement, logger *slog.Logge
 		cancel:         cancel,
 		endpoints:      make(map[uint64]*signalingEndpoint),
 		clients:        make(map[uint64]net.Addr),
+		reliable:       newReliableState(),
 	}
 }
 
@@ -80,9 +82,29 @@ func (s *Service) Serve(ctx context.Context) error {
 }
 
 func (s *Service) handleDatagram(datagram []byte, addr net.Addr) error {
-	packet, senderID, err := netherdiscovery.Unmarshal(datagram)
+	packet, senderID, err := decodeDiscoveryPacket(datagram)
 	if err != nil {
 		return fmt.Errorf("decode discovery datagram: %w", err)
+	}
+	if message, ok := packet.(*acknowledgedMessage); ok {
+		s.endpointsMu.RLock()
+		known := s.endpoints[message.RecipientID] != nil
+		s.endpointsMu.RUnlock()
+		if !known || senderID == 0 {
+			return fmt.Errorf("unknown acknowledged signalling recipient")
+		}
+		if err := s.reliable.register(senderID, message.RecipientID); err != nil {
+			return err
+		}
+		ack := reliableAck(senderID, message.RecipientID, message.token)
+		if _, err := s.conn.WriteTo(ack, addr); err != nil {
+			return fmt.Errorf("acknowledge LAN request: %w", err)
+		}
+		packet = message.MessagePacket
+	}
+	if ack, ok := packet.(*discoveryAck); ok {
+		s.reliable.ack(senderID, ack)
+		return nil
 	}
 	s.log.Info("discovery packet received", "from", addr.String(), "sender_network_id", senderID, "packet_type", fmt.Sprintf("%T", packet))
 	if senderID != 0 {

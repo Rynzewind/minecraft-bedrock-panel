@@ -153,7 +153,14 @@ func listenRemoteGatewayNetherNet(ctx context.Context, address string, opts Remo
 	if err != nil {
 		return nil, fmt.Errorf("start gateway HTTP signaling: %w", err)
 	}
-	server = &http.Server{Handler: handler, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 15 * time.Second, MaxHeaderBytes: 16 << 10}
+	server = &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if opts.Log != nil && r.Method == http.MethodGet && r.URL.Path == "/v1/join" {
+			opts.Log.Info("gateway HTTP discovery")
+		} else if opts.Log != nil && r.Method == http.MethodPost {
+			opts.Log.Info("gateway HTTP negotiation")
+		}
+		handler.ServeHTTP(w, r)
+	}), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 15 * time.Second, MaxHeaderBytes: 16 << 10}
 	go func() {
 		if serveErr := server.Serve(tcp); serveErr != nil && !errors.Is(serveErr, http.ErrServerClosed) {
 			if mc.ErrorLog != nil {
