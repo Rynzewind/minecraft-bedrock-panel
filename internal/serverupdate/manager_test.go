@@ -43,7 +43,7 @@ func (s *fakeSupervisor) Start(_ context.Context, id string) error {
 	}
 	return nil
 }
-func (s *fakeSupervisor) RecentLog(string) string { return "Version: 1.26.60.6" }
+func (s *fakeSupervisor) RecentLog(string) string { return "Version: 1.26.70.6" }
 func fixture(t *testing.T) (*Manager, *fakeSupervisor, string) {
 	t.Helper()
 	root := t.TempDir()
@@ -65,7 +65,7 @@ func fixture(t *testing.T) (*Manager, *fakeSupervisor, string) {
 }
 func TestUpdatePreservesWorldsSettingsAndCustomPacks(t *testing.T) {
 	m, s, dir := fixture(t)
-	r, _ := parseRelease("https://www.minecraft.net/bedrockdedicatedserver/bin-win/bedrock-server-1.26.60.6.zip")
+	r, _ := parseRelease("https://www.minecraft.net/bedrockdedicatedserver/bin-win/bedrock-server-1.26.70.6.zip")
 	data := archive(t, map[string]string{"bedrock_server.exe": "MZnew", "server.properties": "bad", "behavior_packs/custom/manifest.json": "bad", "behavior_packs/vanilla/manifest.json": "stock"})
 	if e := m.apply(context.Background(), r, data); e != nil {
 		t.Fatal(e)
@@ -86,9 +86,9 @@ func TestUpdatePreservesWorldsSettingsAndCustomPacks(t *testing.T) {
 func TestPlayersAndFutureProtocolRefusedBeforeStop(t *testing.T) {
 	for _, players := range []bool{true, false} {
 		m, s, _ := fixture(t)
-		r, _ := parseRelease("https://www.minecraft.net/bedrockdedicatedserver/bin-win/bedrock-server-1.26.70.1.zip")
+		r, _ := parseRelease("https://www.minecraft.net/bedrockdedicatedserver/bin-win/bedrock-server-1.26.80.1.zip")
 		if players {
-			r, _ = parseRelease("https://www.minecraft.net/bedrockdedicatedserver/bin-win/bedrock-server-1.26.60.6.zip")
+			r, _ = parseRelease("https://www.minecraft.net/bedrockdedicatedserver/bin-win/bedrock-server-1.26.70.6.zip")
 			s.states[0].Players = 1
 		}
 		if e := m.apply(context.Background(), r, nil); e == nil {
@@ -134,10 +134,10 @@ func TestNewNonVanillaPackCopiesAllFiles(t *testing.T) {
 	}
 }
 func TestRefuseDowngradeAndExactVersionParsing(t *testing.T) {
-	if compareVersion("1.26.60.60", "1.26.60.6") <= 0 {
+	if compareVersion("1.26.70.60", "1.26.70.6") <= 0 {
 		t.Fatal("numeric version comparison")
 	}
-	if logVersion("[INFO] Version: 1.26.60.60\r\n") != "1.26.60.60" {
+	if logVersion("[INFO] Version: 1.26.70.60\r\n") != "1.26.70.60" {
 		t.Fatal("exact version parse")
 	}
 	m, s, dir := fixture(t)
@@ -148,7 +148,7 @@ func TestRefuseDowngradeAndExactVersionParsing(t *testing.T) {
 	cfg.Servers[0].Version = "1.26.70"
 	b, _ = json.Marshal(cfg)
 	os.WriteFile(m.path, b, 0600)
-	r, _ := parseRelease("https://www.minecraft.net/bedrockdedicatedserver/bin-win/bedrock-server-1.26.60.6.zip")
+	r, _ := parseRelease("https://www.minecraft.net/bedrockdedicatedserver/bin-win/bedrock-server-1.26.70.6.zip")
 	if e := m.apply(context.Background(), r, nil); e == nil {
 		t.Fatal("downgrade accepted")
 	}
@@ -158,7 +158,7 @@ func TestRefuseDowngradeAndExactVersionParsing(t *testing.T) {
 }
 func TestBackupTamperBlocksRecovery(t *testing.T) {
 	m, s, _ := fixture(t)
-	r, _ := parseRelease("https://www.minecraft.net/bedrockdedicatedserver/bin-win/bedrock-server-1.26.60.6.zip")
+	r, _ := parseRelease("https://www.minecraft.net/bedrockdedicatedserver/bin-win/bedrock-server-1.26.70.6.zip")
 	if e := m.apply(context.Background(), r, archive(t, map[string]string{"bedrock_server.exe": "MZnew"})); e != nil {
 		t.Fatal(e)
 	}
@@ -173,7 +173,7 @@ func TestBackupTamperBlocksRecovery(t *testing.T) {
 func TestFailedNewEngineNeedsExplicitRecovery(t *testing.T) {
 	m, s, dir := fixture(t)
 	s.failStart = true
-	r, _ := parseRelease("https://www.minecraft.net/bedrockdedicatedserver/bin-win/bedrock-server-1.26.60.6.zip")
+	r, _ := parseRelease("https://www.minecraft.net/bedrockdedicatedserver/bin-win/bedrock-server-1.26.70.6.zip")
 	if e := m.apply(context.Background(), r, archive(t, map[string]string{"bedrock_server.exe": "MZnew"})); e == nil {
 		t.Fatal("startup failure ignored")
 	}

@@ -16,7 +16,7 @@ func TestBrokerBindsRequestsAndStripsRefreshCredentials(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	done := make(chan error, 1)
-	cfg := Bootstrap{Type: "bootstrap", Version: 1, ServerID: "creative", AccountID: "dedicated", GatewayHost: "play.test.net", GatewayPort: 19140, WorldName: "Creative", ExpectedProtocol: 2225, AllowUnknownFriendsRoute: true}
+	cfg := Bootstrap{Type: "bootstrap", Version: 1, ServerID: "creative", AccountID: "dedicated", GatewayHost: "play.test.net", GatewayPort: 19140, WorldName: "Creative", ExpectedProtocol: 2259, AllowUnknownFriendsRoute: true}
 	calls := 0
 	go func() {
 		done <- Serve(ctx, in, out, cfg, Callbacks{Token: func(context.Context) (*oauth2.Token, error) {

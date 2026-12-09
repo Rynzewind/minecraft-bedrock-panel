@@ -1,0 +1,9 @@
+# NetherNet Online compatibility source
+
+This MIT-licensed source starts with HashimTheArab/gophertunnel lunar commit `f8448d729edd8abed1b04f37566b54da27b50249` (module `v1.25.3-0.20261028172540-f8448d729edd`). Its service, signaling/messaging, room, authentication and transport APIs are retained for the separately pinned go-mcxboxbroadcast `bb06c2ddc46fb61b2bbbb886f08d6edf11383a3e`.
+
+The complete `minecraft/protocol` and `minecraft/nbt` trees are from lunar commit `1c1e38def6f0da144fe22f3587e069df78600c5e` (`v1.25.3-0.20261209122723-1c1e38def6f0`), supporting protocol **2259 / Minecraft 1.26.70**. Files removed upstream (AddVolumeEntity, RemoveVolumeEntity) are absent. ResourcePackStackSnapshot's legacy IncludeEditorPacks accessor now checks the new EditorPackTypes bitset; its tests use EditorPackTypeCore. A transfer wire regression test verifies the two new optional fields are encoded.
+
+The probe identifies the combined source as `f8448d729edd8abed1b04f37566b54da27b50249+protocol2259-1c1e38def6f0`, rather than claiming the entire library is the latest fork. The newest complete fork removed the messaging import path required by this broadcaster; a wholesale replacement is incompatible. No authentication validation or parent authorization is disabled by this adaptation. This source is used only by the isolated Online component; the main helper uses upstream gophertunnel v1.64.0 with the separately tested achievement flag forwarding patch.
+
+For the next protocol update, prepare and review both components together, update their protocol and probe expectations, run connection/authentication/transfer and full project tests, then build and publish the tested installer. The installer updates the existing application and, when needed, its matching official Minecraft servers. Never remove the protocol gate to allow an unsupported server release.

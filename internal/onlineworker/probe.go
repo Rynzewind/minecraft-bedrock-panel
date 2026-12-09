@@ -58,5 +58,5 @@ func Compatible(ctx context.Context, path string) bool {
 	if json.Unmarshal(out.Bytes(), &p) != nil {
 		return false
 	}
-	return p.Protocol == 2225 && p.Upstream == "bb06c2ddc46fb61b2bbbb886f08d6edf11383a3e" && p.Fork == "f8448d729edd8abed1b04f37566b54da27b50249" && p.Direct && p.Authenticated && p.Brokered
+	return p.Protocol == 2259 && p.Upstream == "bb06c2ddc46fb61b2bbbb886f08d6edf11383a3e" && p.Fork == "f8448d729edd8abed1b04f37566b54da27b50249+protocol2259-1c1e38def6f0" && p.Direct && p.Authenticated && p.Brokered
 }

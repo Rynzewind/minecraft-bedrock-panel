@@ -24,7 +24,7 @@ function Get-NNWizardPackage {
  $companions=$script:DistributionRoot
  if(-not(Test-Path -LiteralPath (Join-Path $companions 'NetherNetMultiServer.exe'))){$companions=Split-Path $script:DistributionRoot -Parent}
  $pairs=@()
- foreach($name in @('NetherNetMultiServer.exe','NetherNetMultiServerAdmin.exe','NetherNetMultiServerControl.exe','setup-assets/Configure-Windows.ps1','setup-assets/Network-Configuration.ps1','setup-assets/Runtime-Operations.ps1','setup-assets/Decommission-NetherNet.ps1','setup-assets/Install-Tools.ps1','setup-assets/Setup-Wizard.ps1','setup-assets/Archive-Operations.ps1')){
+ foreach($name in @('NetherNetMultiServer.exe','NetherNetMultiServerAdmin.exe','NetherNetMultiServerControl.exe','setup-assets/Configure-Windows.ps1','setup-assets/Network-Configuration.ps1','setup-assets/Runtime-Operations.ps1','setup-assets/Decommission-NetherNet.ps1','setup-assets/Install-Tools.ps1','setup-assets/Setup-Wizard.ps1','setup-assets/Archive-Operations.ps1','setup-assets/Update-NetherNet.ps1','update-panel.ps1')){
   $expected=$hashes.PSObject.Properties[$name].Value
   $base=if($name -in @('NetherNetMultiServer.exe','NetherNetMultiServerAdmin.exe','NetherNetMultiServerControl.exe')){$companions}else{$script:DistributionRoot}
   if(-not $expected -or (Get-NNHash (Join-Path $base $name)) -ne $expected){throw ('Release checksum failed: '+$name+'. Keep the complete extracted installer folder together.')}
@@ -115,6 +115,9 @@ function Get-NNRestoreSummary([string]$ArchivePath){
 function Confirm-NNRestorePlan([string]$Summary){return ([Windows.Forms.MessageBox]::Show($Summary+"`r`n`r`nRestore this saved setup now?",'Review saved servers and addons','YesNo','Question') -eq 'Yes')}
 function Update-NNWizardMode {
  if(-not $script:WizardFields.ContainsKey('mode')){return}
+ $updating=($script:WizardFields.mode.SelectedIndex -eq 2)
+ foreach($name in @('adapter','refresh','creative','survival','reserved','adopt','runtime','runtimeBrowse','startup','stopped')){if($script:WizardFields.ContainsKey($name)){$script:WizardFields[$name].Enabled=-not $updating}}
+ if($script:WizardFields.configure){$script:WizardFields.configure.Text=if($updating){'Install NetherNet update'}else{'Configure Windows / activate'}}
  $restore=($script:WizardFields.mode.SelectedIndex -eq 0 -and -not $script:RepairMode)
  foreach($name in @('archive','archiveBrowse','preview','restore')){if($script:WizardFields.ContainsKey($name)){$script:WizardFields[$name].Enabled=$restore}}
 }
@@ -124,7 +127,20 @@ function Invoke-NNWizardAction([string]$Action){
  foreach($control in $script:WizardFields.form.Controls){$control.Enabled=$false};$script:WizardFields.status.Enabled=$true
  try{
   $root=Get-NNWizardRoot;$package=Get-NNWizardPackage
-  if($Action -eq 'preview'){
+  if($Action -eq 'update'){
+   Set-NNWizardStatus 'Checking and installing NetherNet. Close the administration panel first; all players must leave. Windows approval is required.'
+   $resultPath=Join-Path ([IO.Path]::GetTempPath()) ('NetherNet-update-'+[guid]::NewGuid().ToString('N')+'.json')
+   try{
+    $arguments='-NoProfile -ExecutionPolicy Bypass -File "'+(Join-Path $script:WizardAssets 'Update-NetherNet.ps1')+'" -ServerRoot "'+$root+'" -PackageRoot "'+$script:DistributionRoot+'" -ResultPath "'+$resultPath+'"'
+    $p=Start-Process -FilePath "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -ArgumentList $arguments -Verb RunAs -WindowStyle Hidden -PassThru
+    try{while(-not $p.WaitForExit(150)){[Windows.Forms.Application]::DoEvents()};$p.WaitForExit();$exitCode=$p.ExitCode}finally{$p.Dispose()}
+    if(-not(Test-Path -LiteralPath $resultPath)){throw 'Windows cancelled the update or no result was returned. No success has been confirmed.'}
+    $result=Get-Content -LiteralPath $resultPath -Raw|ConvertFrom-Json
+    if($exitCode -ne 0 -or -not $result.success){throw $result.message}
+    Set-NNWizardStatus $result.message
+   }finally{Remove-Item -LiteralPath $resultPath -ErrorAction SilentlyContinue}
+  }elseif($Action -eq 'preview'){
+
    Set-NNWizardStatus (Get-NNRestoreSummary $script:WizardFields.archive.Text.Trim())
   }elseif($Action -eq 'restore'){
    $restoreSummary=Get-NNRestoreSummary $script:WizardFields.archive.Text.Trim()
@@ -193,13 +209,13 @@ function New-NNSetupWindow {
  Add-Field 'startupLabel' 'Label' 'Startup:' 15 330 110|Out-Null;$startup=Add-Field 'startup' 'ComboBox' '' 130 327 755;$startup.DropDownStyle='DropDownList';$startup.Items.AddRange(@('Manual start only','Start panel in tray and all servers at Windows sign-in','Start at Windows boot without interactive login (Windows password required)'));$startup.SelectedIndex=1
  Add-Field 'stopped' 'CheckBox' 'The previous deployment is stopped; this PC may use the transferred server IPs and identities.' 15 365 870|Out-Null
  $previewButton=Add-Field 'preview' 'Button' 'Preview saved setup' 15 405 170 32;$previewButton.Add_Click({Invoke-NNWizardAction 'preview'});$restore=Add-Field 'restore' 'Button' 'Restore servers + addons' 195 405 210 32;$restore.Add_Click({Invoke-NNWizardAction 'restore'})
- $configure=Add-Field 'configure' 'Button' 'Configure Windows / activate' 420 405 300 32;$configure.Add_Click({Invoke-NNWizardAction 'configure'})
+ $configure=Add-Field 'configure' 'Button' 'Configure Windows / activate' 420 405 300 32;$configure.Add_Click({if($script:WizardFields.mode.SelectedIndex -eq 2){Invoke-NNWizardAction 'update'}else{Invoke-NNWizardAction 'configure'}})
  $panel=Add-Field 'panel' 'Button' 'Open panel' 735 405 150 32;$panel.Add_Click({Invoke-NNWizardAction 'panel'})
  $status=Add-Field 'status' 'TextBox' 'Restore to a fresh folder, review the active adapter and static server IPs, then configure Windows. No network changes occur until you confirm the preview and Windows UAC prompt.' 15 455 870 245;$status.Multiline=$true;$status.ReadOnly=$true;$status.ScrollBars='Vertical';$status.Anchor='Top,Bottom,Left,Right'
  $form.Add_FormClosing({param($sender,$eventArgs);if($script:WizardBusy){$eventArgs.Cancel=$true}})
  $form.Height+=40;$form.MinimumSize=[Drawing.Size]::new(840,740)
  foreach($control in $form.Controls){$control.Top+=40};$status.Height=245
- $mode=Add-Field 'mode' 'ComboBox' '' 15 8 870 28;$mode.DropDownStyle='DropDownList';$mode.Items.AddRange(@('Restore previously saved servers, worlds and addons from a snapshot','Configure an existing installation / repair network'));$mode.SelectedIndex=0;$mode.Add_SelectedIndexChanged({Update-NNWizardMode});Update-NNWizardMode
+ $mode=Add-Field 'mode' 'ComboBox' '' 15 8 870 28;$mode.DropDownStyle='DropDownList';$mode.Items.AddRange(@('Restore previously saved servers, worlds and addons from a snapshot','Configure an existing installation / repair network','Update existing NetherNet and compatible Minecraft servers'));$mode.SelectedIndex=0;$mode.Add_SelectedIndexChanged({Update-NNWizardMode});Update-NNWizardMode
  return $form
 }
 if($MyInvocation.InvocationName -eq '.') {return}

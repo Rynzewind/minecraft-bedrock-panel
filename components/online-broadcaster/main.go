@@ -18,7 +18,7 @@ import (
 )
 
 const upstreamCommit = "bb06c2ddc46fb61b2bbbb886f08d6edf11383a3e"
-const forkCommit = "f8448d729edd8abed1b04f37566b54da27b50249"
+const forkCommit = "f8448d729edd8abed1b04f37566b54da27b50249+protocol2259-1c1e38def6f0"
 const maxEnvelope = 16 * 1024
 
 type capability struct {
@@ -119,3 +119,4 @@ func run(args []string, in io.Reader, out io.Writer) int {
 }
 
 func main() { os.Exit(run(os.Args[1:], os.Stdin, os.Stdout)) }
+

@@ -10,18 +10,18 @@ import (
 )
 
 func TestReleaseCompatibility(t *testing.T) {
-	for _, v := range []string{"1.26.60.6", "1.26.60.7"} {
+	for _, v := range []string{"1.26.70.6", "1.26.70.7"} {
 		r, e := parseRelease("https://www.minecraft.net/bedrockdedicatedserver/bin-win/bedrock-server-" + v + ".zip")
 		if e != nil || !r.Compatible {
 			t.Fatalf("%s: %+v %v", v, r, e)
 		}
 	}
-	for _, u := range []string{"https://evil.test/bedrock-server-1.26.60.6.zip", "https://www.minecraft.net/bedrockdedicatedserver/bin-win-preview/bedrock-server-1.26.60.6.zip"} {
+	for _, u := range []string{"https://evil.test/bedrock-server-1.26.70.6.zip", "https://www.minecraft.net/bedrockdedicatedserver/bin-win-preview/bedrock-server-1.26.70.6.zip"} {
 		if _, e := parseRelease(u); e == nil {
 			t.Fatal(u)
 		}
 	}
-	r, e := parseRelease("https://www.minecraft.net/bedrockdedicatedserver/bin-win/bedrock-server-1.26.70.1.zip")
+	r, e := parseRelease("https://www.minecraft.net/bedrockdedicatedserver/bin-win/bedrock-server-1.26.80.1.zip")
 	if e != nil || r.Compatible {
 		t.Fatal("future version must be blocked")
 	}

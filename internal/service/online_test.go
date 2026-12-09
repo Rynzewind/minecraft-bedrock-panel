@@ -52,7 +52,7 @@ func TestSuccessfulBroadcasterReauthenticationExplicitlyClearsRuntimeHold(t *tes
 }
 
 func TestOnlineNeverAuthorizesArbitraryClientXUID(t *testing.T) {
-	m, e := online.New(filepath.Join(t.TempDir(), "online.json"), []config.Server{{ID: "creative", Name: "Creative", Protocol: 2225, Backend: "192.0.2.1:19132"}})
+	m, e := online.New(filepath.Join(t.TempDir(), "online.json"), []config.Server{{ID: "creative", Name: "Creative", Protocol: 2259, Backend: "192.0.2.1:19132"}})
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -95,7 +95,7 @@ func TestOnlineIdentityReviewIsExplicitAndServerScoped(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	policy, e := online.New(filepath.Join(t.TempDir(), "online.json"), []config.Server{{ID: "creative", Protocol: 2225, Backend: "192.0.2.1:19132"}, {ID: "survival", Protocol: 2225, Backend: "192.0.2.2:19132"}})
+	policy, e := online.New(filepath.Join(t.TempDir(), "online.json"), []config.Server{{ID: "creative", Protocol: 2259, Backend: "192.0.2.1:19132"}, {ID: "survival", Protocol: 2259, Backend: "192.0.2.2:19132"}})
 	if e != nil {
 		t.Fatal(e)
 	}

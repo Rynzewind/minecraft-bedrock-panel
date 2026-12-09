@@ -101,7 +101,7 @@ func validGateway(s string) bool {
 }
 func parseBootstrap(b []byte) (bootstrap, error) {
 	var c bootstrap
-	if strictJSON(b, &c) != nil || c.Type != "bootstrap" || c.Version != 1 || !validID(c.ServerID) || !validID(c.AccountID) || !validGateway(c.GatewayHost) || c.GatewayPort == 0 || c.ExpectedProtocol != protocol.CurrentProtocol || protocol.CurrentProtocol != 2225 || !c.AllowUnknownFriendsRoute || len(c.WorldName) == 0 || len(c.WorldName) > 128 {
+	if strictJSON(b, &c) != nil || c.Type != "bootstrap" || c.Version != 1 || !validID(c.ServerID) || !validID(c.AccountID) || !validGateway(c.GatewayHost) || c.GatewayPort == 0 || c.ExpectedProtocol != protocol.CurrentProtocol || protocol.CurrentProtocol != 2259 || !c.AllowUnknownFriendsRoute || len(c.WorldName) == 0 || len(c.WorldName) > 128 {
 		return c, errBroker
 	}
 	if c.MaxPlayers < 0 {
@@ -428,3 +428,4 @@ func runWorker(ctx context.Context, in io.Reader, out io.Writer, factory runtime
 	p.event("stopped")
 	return 0
 }
+

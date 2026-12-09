@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/sandertv/gophertunnel/minecraft/protocol"
 	"io"
 	"net"
 	"nethernet-multi-server/internal/config"
@@ -22,7 +23,7 @@ import (
 )
 
 const Version = 1
-const WorkerProtocol = 2225
+const WorkerProtocol = protocol.CurrentProtocol
 
 type Settings struct {
 	AllowUnknownFriendsRoute bool                      `json:"allow_unknown_friends_route,omitempty"`

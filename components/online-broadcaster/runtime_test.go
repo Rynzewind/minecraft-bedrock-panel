@@ -14,7 +14,7 @@ import (
 	"time"
 )
 
-const goodBootstrap = `{"type":"bootstrap","version":1,"server_id":"server-1","account_id":"account-1","gateway_host":"8.8.8.8","gateway_port":19140,"world_name":"World","expected_protocol":2225,"allow_unknown_friends_route":true}`
+const goodBootstrap = `{"type":"bootstrap","version":1,"server_id":"server-1","account_id":"account-1","gateway_host":"8.8.8.8","gateway_port":19140,"world_name":"World","expected_protocol":2259,"allow_unknown_friends_route":true}`
 
 func TestRuntimeUsesCurrentPlayerMessagingSignaling(t *testing.T) {
 	b, err := parseBootstrap([]byte(goodBootstrap))
@@ -55,7 +55,7 @@ func TestBootstrapValidation(t *testing.T) {
 			t.Fatalf("invalid metadata accepted: %s", extra)
 		}
 	}
-	for _, s := range []string{`{}`, strings.Replace(goodBootstrap, `2225`, `2193`, 1), strings.Replace(goodBootstrap, `true`, `false`, 1), strings.Replace(goodBootstrap, `8.8.8.8`, `localhost`, 1), strings.Replace(goodBootstrap, `8.8.8.8`, `203.0.113.8`, 1), strings.Replace(goodBootstrap, `19140`, `0`, 1), strings.Replace(goodBootstrap, `"version":1`, `"version":1,"refresh_token":"SECRET"`, 1)} {
+	for _, s := range []string{`{}`, strings.Replace(goodBootstrap, `2259`, `2193`, 1), strings.Replace(goodBootstrap, `true`, `false`, 1), strings.Replace(goodBootstrap, `8.8.8.8`, `localhost`, 1), strings.Replace(goodBootstrap, `8.8.8.8`, `203.0.113.8`, 1), strings.Replace(goodBootstrap, `19140`, `0`, 1), strings.Replace(goodBootstrap, `"version":1`, `"version":1,"refresh_token":"SECRET"`, 1)} {
 		if _, err := parseBootstrap([]byte(s)); err == nil {
 			t.Fatal("unsafe bootstrap accepted")
 		}

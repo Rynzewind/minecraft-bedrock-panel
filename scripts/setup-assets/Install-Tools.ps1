@@ -44,6 +44,7 @@ function Invoke-NNInstallTools([string]$Root,[string]$SourceDirectory,[string]$C
  }
  if($ArchivePath -or $ScriptOnly){Add-Replacement (Join-Path $destination 'setup-assets\Setup-Wizard.ps1') ([IO.File]::ReadAllBytes((Join-Path $SourceDirectory 'setup-assets\Setup-Wizard.ps1')))}
  if($ScriptOnly){Add-Replacement (Join-Path $destination 'setup-assets\Archive-Operations.ps1') ([IO.File]::ReadAllBytes((Join-Path $SourceDirectory 'setup-assets\Archive-Operations.ps1')))}
+ if($ScriptOnly){foreach($relative in @('setup-assets\Update-NetherNet.ps1','update-panel.ps1')){if(Test-Path -LiteralPath (Join-Path $SourceDirectory $relative)){Add-Replacement (Join-Path $destination $relative) ([IO.File]::ReadAllBytes((Join-Path $SourceDirectory $relative)))}}}
  $launcher="@echo off`r`npowershell.exe -NoProfile -ExecutionPolicy Bypass -File `"%~dp0setup-assets\Decommission-NetherNet.ps1`" %*`r`n"
  Add-Replacement (Join-Path $destination 'Uninstall-NetherNet.cmd') ([Text.Encoding]::UTF8.GetBytes($launcher))
  foreach($file in $files){if($file.existed){$handle=[IO.File]::Open($file.path,[IO.FileMode]::Open,[IO.FileAccess]::Write,[IO.FileShare]::Read);$handle.Dispose()}}

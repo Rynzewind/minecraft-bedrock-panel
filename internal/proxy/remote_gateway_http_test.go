@@ -65,7 +65,7 @@ func TestGatewayOffersCurrentClientHTTPDiscovery(t *testing.T) {
 	if err = json.NewDecoder(response.Body).Decode(&status); err != nil {
 		t.Fatal(err)
 	}
-	if status.Name != "Creative" || status.Level != "Creative World" || status.GameType != 1 || status.Protocol != 2225 || status.MaxPlayers != 10 {
+	if status.Name != "Creative" || status.Level != "Creative World" || status.GameType != 1 || status.Protocol != 2259 || status.MaxPlayers != 10 {
 		t.Fatalf("incorrect HTTP status: %+v", status)
 	}
 	// A discoverable gateway must still reject an unsigned/anonymous SDP offer

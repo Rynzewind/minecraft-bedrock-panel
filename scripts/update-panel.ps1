@@ -2,14 +2,15 @@
 param(
     [string]$ServerRoot = 'C:\MinecraftServers',
     [string]$PackageRoot = $PSScriptRoot,
-    [switch]$CheckOnly
+    [switch]$CheckOnly,
+    [switch]$LeaveServersStopped
 )
 $ErrorActionPreference = 'Stop'
 $ServerRoot = [IO.Path]::GetFullPath($ServerRoot)
 $PackageRoot = [IO.Path]::GetFullPath($PackageRoot)
 if (-not (Test-Path -LiteralPath (Join-Path $ServerRoot 'MultiServer\config.json'))) { throw 'Choose the existing Minecraft installation root.' }
 $manifest = Get-Content -LiteralPath (Join-Path $PackageRoot 'release-hashes.json') -Raw | ConvertFrom-Json
-$files = @('NetherNetMultiServer.exe','NetherNetMultiServerAdmin.exe','NetherNetMultiServerControl.exe','NetherNet-Migration-Source.zip','setup-assets/Configure-Windows.ps1','setup-assets/Network-Configuration.ps1','setup-assets/Runtime-Operations.ps1','setup-assets/Decommission-NetherNet.ps1','setup-assets/Install-Tools.ps1','Uninstall-NetherNet.cmd','Install-NetherNet.cmd','release-hashes.json','setup-assets/Setup-Wizard.ps1','setup-assets/Archive-Operations.ps1')
+$files = @('NetherNetMultiServer.exe','NetherNetMultiServerAdmin.exe','NetherNetMultiServerControl.exe','NetherNet-Migration-Source.zip','setup-assets/Configure-Windows.ps1','setup-assets/Network-Configuration.ps1','setup-assets/Runtime-Operations.ps1','setup-assets/Decommission-NetherNet.ps1','setup-assets/Install-Tools.ps1','Uninstall-NetherNet.cmd','Install-NetherNet.cmd','release-hashes.json','setup-assets/Setup-Wizard.ps1','setup-assets/Archive-Operations.ps1','setup-assets/Update-NetherNet.ps1','update-panel.ps1')
 if($manifest.PSObject.Properties['NetherNetOnline.exe']){$files+='NetherNetOnline.exe'}
 foreach ($file in $files) {
     $expected = $manifest.PSObject.Properties[$file].Value
@@ -52,7 +53,7 @@ if (-not $PSCmdlet.ShouldProcess($ServerRoot,'Back up and install the Minecraft 
 $multi = Join-Path $ServerRoot 'MultiServer'
 function Get-UpdateTarget([string]$File) {
     if ($File -eq 'NetherNet-Migration-Source.zip') {return (Join-Path $multi 'engineering-handover\NetherNet-Migration-Source.zip')}
-    if ($File -eq 'NetherNetMigrationArchive.exe' -or $File -eq 'Uninstall-NetherNet.cmd' -or $File -eq 'Install-NetherNet.cmd' -or $File -eq 'release-hashes.json' -or $File.StartsWith('setup-assets/')) {return (Join-Path $multi ('installer\'+$File))}
+    if ($File -eq 'NetherNetMigrationArchive.exe' -or $File -eq 'Uninstall-NetherNet.cmd' -or $File -eq 'Install-NetherNet.cmd' -or $File -eq 'release-hashes.json' -or $File -eq 'update-panel.ps1' -or $File.StartsWith('setup-assets/')) {return (Join-Path $multi ('installer\'+$File))}
     return (Join-Path $multi $File)
 }
 if ($helperRunning) {
@@ -92,10 +93,11 @@ if ($helperRunning) {
     $ready = $false
     for ($attempt=0; $attempt -lt 30; $attempt++) { try { $null=Invoke-Admin 'servers.list'; $ready=$true; break } catch { Start-Sleep -Seconds 1 } }
     if (-not $ready) { throw "Updated helper did not become ready. Previous binaries are in $backup" }
-    foreach ($id in $runningIDs) { $null=Invoke-Admin 'server.start' @{server_id=$id} }
+    if(-not $LeaveServersStopped){foreach ($id in $runningIDs) { $null=Invoke-Admin 'server.start' @{server_id=$id} }}
 }
 Write-Output "Snapshot panel update installed. Rollback binaries: $backup"
 Write-Output 'The previous running/stopped state was preserved. Open the panel and use Migration / Snapshots.'
+
 
 
 

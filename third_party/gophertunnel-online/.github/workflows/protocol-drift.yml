@@ -1,0 +1,66 @@
+name: Protocol drift
+
+# Compares every packet's Marshal implementation against schemas extracted from
+# a running Bedrock Dedicated Server, and fails when one drifts in a way that
+# has not been reviewed.
+#
+# This catches encoding mistakes that round-trip tests cannot: a field written
+# and read with the same wrong encoding passes its own test forever. HurtArmour
+# zigzag-encoded a bitset for years with symmetric marshalling.
+
+on:
+  pull_request:
+    paths:
+      - "minecraft/protocol/**"
+      - "tools/protocoldrift/**"
+      - ".github/workflows/protocol-drift.yml"
+  push:
+    branches: [master, lunar]
+    paths:
+      - "minecraft/protocol/**"
+      - "tools/protocoldrift/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: protocol-drift-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  drift:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+          cache: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Test source and oracle identity checks
+        run: |
+          go test ./tools/protocoldrift
+          node --test tools/protocoldrift/oracle.test.mjs
+
+      - name: Check out the BDS-derived schemas
+        run: node tools/protocoldrift/oracle.mjs checkout schema-oracle
+
+      - name: Extract packet wire operations
+        run: go run ./tools/protocoldrift .
+
+      - name: Compare against the server schemas
+        run: node tools/protocoldrift/compare.mjs schema-oracle tools/protocoldrift/gophertunnel-flat.json
+
+      - name: Upload drift report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: protocol-drift-report
+          path: tools/protocoldrift/drift-report.json
+          if-no-files-found: warn

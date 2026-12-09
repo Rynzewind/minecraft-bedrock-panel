@@ -18,7 +18,7 @@ func TestProbeUsesCompiledCapabilities(t *testing.T) {
 	if err := json.Unmarshal(out.Bytes(), &p); err != nil {
 		t.Fatal(err)
 	}
-	if p.Protocol != 2225 || p.GameVersion != "1.26.60" || !p.DirectTransfer || !p.AuthenticatedAdmission || !p.BrokeredTokens || p.PerClientRoute || p.RemoteIngressVerified || p.LANFirstVerified {
+	if p.Protocol != 2259 || p.GameVersion != "1.26.70" || !p.DirectTransfer || !p.AuthenticatedAdmission || !p.BrokeredTokens || p.PerClientRoute || p.RemoteIngressVerified || p.LANFirstVerified {
 		t.Fatal(out.String())
 	}
 	c := upstreamConfig()
@@ -33,7 +33,7 @@ func TestProbeUsesCompiledCapabilities(t *testing.T) {
 func TestValidationAlwaysFailsClosed(t *testing.T) {
 	cases := []string{
 		`{`, strings.Repeat(" ", maxEnvelope+1),
-		`{"protocol":2225,"game_version":"1.26.50"}`,
+		`{"protocol":2259,"game_version":"1.26.50"}`,
 		`{"protocol":2193,"game_version":"1.26.50","upstream_commit":"` + upstreamCommit + `","online_mode":true,"xuid":"123","candidates":[{"type":"host","address":"192.168.1.2"}]}`,
 		`{"protocol":2193,"game_version":"1.26.50","upstream_commit":"` + upstreamCommit + `","online_mode":true,"xuid":"","candidates":[]}`,
 		`{"protocol":2193,"game_version":"1.26.50","upstream_commit":"` + upstreamCommit + `","online_mode":true,"xuid":"123","candidates":[{"type":"unknown","address":"192.168.1.2"}]}`,

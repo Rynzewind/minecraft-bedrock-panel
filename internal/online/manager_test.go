@@ -13,7 +13,7 @@ import (
 func fixture(t *testing.T) (*Manager, string) {
 	t.Helper()
 	p := filepath.Join(t.TempDir(), "online.json")
-	m, e := New(p, []config.Server{{ID: "creative", Name: "Creative", Backend: "127.0.0.1:19133", Protocol: 2225}, {ID: "survival", Name: "Survival", Backend: "127.0.0.1:19134", Protocol: 2225}})
+	m, e := New(p, []config.Server{{ID: "creative", Name: "Creative", Backend: "127.0.0.1:19133", Protocol: 2259}, {ID: "survival", Name: "Survival", Backend: "127.0.0.1:19134", Protocol: 2259}})
 	if e != nil {
 		t.Fatal(e)
 	}

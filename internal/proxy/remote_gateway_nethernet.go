@@ -2,6 +2,7 @@ package proxy
 
 import (
 	"context"
+	"crypto/ecdsa"
 	"crypto/elliptic"
 	"errors"
 	"fmt"
@@ -124,7 +125,12 @@ func listenRemoteGatewayNetherNet(ctx context.Context, address string, opts Remo
 	}}).New()
 	network := minecraft.NetherNet{Signaling: handler, Log: mc.ErrorLog, ListenConfig: nethernet.ListenConfig{
 		Log: mc.ErrorLog, API: webrtc.NewAPI(webrtc.WithSettingEngine(settings)), AllowAnonymous: false, DisableTrickleICE: true,
-		VerifyClientToken: verify,
+		VerifyClientIdentity: func(ctx context.Context, identity *nethernet.RemoteIdentity) (*ecdsa.PublicKey, error) {
+			if identity == nil {
+				return nil, errors.New("client identity required")
+			}
+			return verify(ctx, identity.Assertion.Token)
+		},
 		IssueServerIdentity: func(context.Context) (*nethernet.Identity, error) {
 			return nethernet.GenerateServerIdentity(opts.OperatorKey, "self")
 		},
