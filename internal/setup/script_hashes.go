@@ -1,7 +1,7 @@
 package setup
 
 var ScriptHashes = map[string]string{
-	"Update-NetherNet.ps1":       "fff3f1dbca28359957ac73c9ae4c430dfb0871f13df381fce296220ef769134b",
+	"Update-NetherNet.ps1":       "e21d51843a476310c8b1fcaeccc635cfd01a537dc993a9748052f4fcc4d8c8bf",
 	"Archive-Operations.ps1":     "0e1953a802b8784a8610c797f9fb5f5f086934823079bc848d8e7e9f35a10384",
 	"Configure-Windows.ps1":      "490f60a83813813e73213caf3d7f0364cae4e99c7c5ea0bde99cb8dad24d9075",
 	"Decommission-NetherNet.ps1": "ceef595040c5e090580d69dcfd665ed405221688f048b1c227d1f6cd2dbd0c62",

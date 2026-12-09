@@ -53,12 +53,44 @@ try{
    if((Get-Date) -gt $deadline){throw 'Helper did not stop after the server update.'}
    Start-Sleep -Milliseconds 250
   }while($true)
+  $updatedConfig=Get-Content -LiteralPath (Join-Path $multi 'config.json') -Raw|ConvertFrom-Json
+  if(@($updatedConfig.servers|Where-Object {$_.protocol -ne $probe.protocol}).Count){throw 'Server protocol metadata did not update. Leave the servers stopped.'}
+  # Record world opening conservatively before the first new-version startup.
+  # The helper is stopped, so its in-memory journal cannot overwrite this record.
+  if($running.Count){
+   $journalPath=Join-Path $multi 'server-update.json'
+   $journal=Get-Content -LiteralPath $journalPath -Raw|ConvertFrom-Json
+   $journal.opened=$true
+   $journal|Add-Member -NotePropertyName running -NotePropertyValue @($running) -Force
+   $temporary=$journalPath+'.resume-'+[guid]::NewGuid().ToString('N')
+   [IO.File]::WriteAllText($temporary,($journal|ConvertTo-Json -Depth 20),[Text.UTF8Encoding]::new($false))
+   [IO.File]::Replace($temporary,$journalPath,$journalPath+'.before-resume')
+  }
   Start-Process -FilePath (Join-Path $multi 'NetherNetMultiServer.exe') -ArgumentList ('"'+(Join-Path $multi 'config.json')+'"') -WorkingDirectory $multi -WindowStyle Hidden
   $ready=$false
   for($i=0;$i -lt 40;$i++){try{$null=Invoke-NNAdmin 'servers.list';$ready=$true;break}catch{Start-Sleep -Seconds 1}}
   if(-not $ready){throw 'Updated helper did not become ready.'}
  }
  foreach($id in $running){Invoke-NNAdmin 'server.start' @{server_id=$id}|Out-Null}
+ $expectedConfig=Get-Content -LiteralPath (Join-Path $multi 'config.json') -Raw|ConvertFrom-Json
+ $deadline=(Get-Date).AddSeconds(120)
+ do{
+  $ready=$true
+  $statuses=@(Invoke-NNAdmin 'servers.list')
+  foreach($id in $running){
+   $current=@($statuses|Where-Object ID -eq $id)
+   if($current.Count -ne 1){throw ('Missing server after update: '+$id)}
+   if($current[0].State -eq 'failed'){throw ($id+' failed startup: '+$current[0].LastError)}
+   if(-not $current[0].Ready){$ready=$false;continue}
+   $expected=@($expectedConfig.servers|Where-Object id -eq $id)[0]
+   $log=Invoke-NNAdmin 'server.logs' @{server_id=$id}
+   $version=[regex]::Match($log,'Version:\s*(1\.\d+\.\d+\.\d+)').Groups[1].Value
+   if($version -ne $expected.version){$ready=$false}
+  }
+  if($ready){break}
+  if((Get-Date) -gt $deadline){throw 'The updated worlds did not pass readiness/version checks. Review their logs; startup remains paused.'}
+  Start-Sleep -Seconds 1
+ }while($true)
  Remove-Item -LiteralPath $marker
  if($ResultPath){[IO.File]::WriteAllText($ResultPath,(@{success=$true;message='NetherNet and compatible Minecraft update completed. Backups retained.'}|ConvertTo-Json))}
  Write-Output 'NetherNet update complete. Previous running/stopped states restored; backups retained under MultiServer\backups.'
