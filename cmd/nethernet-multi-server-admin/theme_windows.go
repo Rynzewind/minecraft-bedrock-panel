@@ -433,7 +433,7 @@ func mcPaintSkin(h win.HWND, dc win.HDC, s *minecraftSkin) {
 				mcFillRect(dc, win.RECT{Left: item.Left + 4, Top: item.Bottom - 4, Right: item.Right - 4, Bottom: item.Bottom - 2}, mc.green)
 			}
 			iconName := minecraftTabIcon(s.tabs.Pages().At(i).Title())
-			size := 26 * int(win.GetDpiForWindow(h)) / 96
+			size := min(16*int(win.GetDpiForWindow(h))/96, int(item.Bottom-item.Top)-4)
 			padding := 12 * int(win.GetDpiForWindow(h)) / 96
 			if iconName != "" && int(item.Right-item.Left) >= size+3*padding+mcMeasureCaption(dc, h, s.tabs.Pages().At(i).Title()).Width {
 				mcPixelIcon(dc, iconName, int(item.Left)+padding, int(item.Top)+(int(item.Bottom-item.Top)-size)/2, size)
@@ -471,10 +471,18 @@ func applyMinecraftTheme(root walk.Container) {
 		}
 		switch v := w.(type) {
 		case *walk.PushButton:
-			v.SetMinMaxSize(walk.Size{Height: 34}, walk.Size{})
+			v.SetMinMaxSize(walk.Size{Height: 30}, walk.Size{})
 			mcInstall(v.Handle(), &minecraftSkin{kind: "button", button: v})
 		case *walk.CheckBox:
 			mcInstall(v.Handle(), &minecraftSkin{kind: "checkbox", check: v})
+		case *walk.TextLabel:
+			// A zero width measures the entire message on one line, making
+			// scrollable pages wider than the monitor. Let text wrap to the viewport.
+			if v.MinSize().Width == 0 {
+				minimum := v.MinSize()
+				minimum.Width = 1
+				v.SetMinMaxSize(minimum, v.MaxSize())
+			}
 		case *walk.TextEdit:
 			v.SetBackground(logBrush)
 			v.SetTextColor(mc.text)
@@ -500,17 +508,14 @@ func applyMinecraftTheme(root walk.Container) {
 					resize := func() {
 						width := (v.ClientBoundsPixels().Width - 10) / v.Pages().Len()
 						if width > 0 {
-							win.SendMessage(child, win.TCM_SETITEMSIZE, 0, uintptr(uint32(width)|uint32(40*v.DPI()/96)<<16))
-							// Refresh Walk's cached non-client height after changing the
-							// native tab height, otherwise layout can cover the labels.
+							var item win.RECT
+							win.SendMessage(child, win.TCM_GETITEMRECT, 0, uintptr(unsafe.Pointer(&item)))
+							// Keep the native font/DPI-driven height. Forcing a larger
+							// height races Walk's cached page layout and covers tabs.
+							height := max(1, int(item.Bottom-item.Top))
+							win.SendMessage(child, win.TCM_SETITEMSIZE, 0, uintptr(uint32(width)|uint32(height)<<16))
 							v.Pages().At(0).SetTitle(v.Pages().At(0).Title())
 							v.RequestLayout()
-							var page win.RECT
-							win.GetClientRect(child, &page)
-							win.SendMessage(child, win.TCM_ADJUSTRECT, 0, uintptr(unsafe.Pointer(&page)))
-							for i := 0; i < v.Pages().Len(); i++ {
-								v.Pages().At(i).SetBoundsPixels(walk.Rectangle{X: int(page.Left), Y: int(page.Top), Width: int(page.Right - page.Left), Height: int(page.Bottom - page.Top)})
-							}
 							win.InvalidateRect(child, nil, true)
 						}
 					}

@@ -17,7 +17,12 @@ func fitAdministratorToWorkArea(window *walk.MainWindow) {
 	}
 	work := walk.Rectangle{X: int(info.RcWork.Left), Y: int(info.RcWork.Top), Width: int(info.RcWork.Right - info.RcWork.Left), Height: int(info.RcWork.Bottom - info.RcWork.Top)}
 	window.SetMinMaxSizePixels(walk.Size{Width: min(window.IntFrom96DPI(640), work.Width*85/100), Height: min(window.IntFrom96DPI(420), work.Height*85/100)}, walk.Size{})
-	window.SetBoundsPixels(administratorWorkAreaBounds(window.BoundsPixels(), work))
+	bounds := window.BoundsPixels()
+	if bounds.Width < window.IntFrom96DPI(800) || bounds.Height < window.IntFrom96DPI(480) {
+		bounds.Width = max(bounds.Width, min(window.IntFrom96DPI(1000), work.Width*85/100))
+		bounds.Height = max(bounds.Height, min(window.IntFrom96DPI(680), work.Height*85/100))
+	}
+	window.SetBoundsPixels(administratorWorkAreaBounds(bounds, work))
 }
 
 func administratorWorkAreaBounds(bounds, work walk.Rectangle) walk.Rectangle {

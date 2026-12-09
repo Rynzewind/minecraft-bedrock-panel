@@ -66,6 +66,7 @@ func installAdaptiveServerRows(table *walk.TableView, model *serverTableModel) {
 					height = minimum
 				}
 			}
+			height = min(height, 40*table.DPI()/96)
 			if height == skin.rowHeight {
 				settled := true
 				if model.RowCount() > 0 {

@@ -64,7 +64,7 @@ func TestRepeatedPollingPreservesNativeRowsSelectionAndFonts(t *testing.T) {
 	a.mw.Run()
 }
 
-func TestServerRowsShareAvailableListHeight(t *testing.T) {
+func TestServerRowsRemainCompactWhenListGrows(t *testing.T) {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 	a := &adminWindow{}
@@ -99,7 +99,8 @@ func TestServerRowsShareAvailableListHeight(t *testing.T) {
 					if index != int32(count-1) {
 						t.Errorf("last-row hit test=%d want %d", index, count-1)
 					}
-					if got < available/int32(count)-2 || got > available/int32(count)+2 {
+					want := min(max(available/int32(count), int32(30*a.servers.DPI()/96)), int32(40*a.servers.DPI()/96))
+					if got < want-2 || got > want+2 {
 						t.Errorf("stage=%d row height=%d available=%d count=%d client=%+v row=%+v cached=%d childSkin=%v", stage, got, available, count, client, row, mcSkins[a.servers.Handle()].rowHeight, mcSkins[child] != nil)
 					}
 				}

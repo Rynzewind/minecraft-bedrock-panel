@@ -105,6 +105,7 @@ func mainWindowSpec() windowSpec { return windowSpec{HasAccountPool: true, HasCo
 type adminWindow struct {
 	survivalAchievementCheck                                           *walk.CheckBox
 	survivalAchievementInfo                                            *walk.TextLabel
+	activity                                                           *walk.GroupBox
 	survivalAchievementKnown                                           bool
 	survivalAchievementEnabled                                         bool
 	online                                                             *onlinePage
@@ -265,7 +266,7 @@ func (a *adminWindow) create() error {
 		TextLabel{Text: "Persistent join and leave history. SIMULTANEOUS DROP marks different players disconnecting within five seconds."},
 		TableView{AssignTo: &a.sessions, MinSize: Size{Height: 120}, StretchFactor: 1, Model: &a.sessionModel, AlternatingRowBG: true, LastColumnStretched: true, Columns: []TableViewColumn{{Title: "Time", Width: 170}, {Title: "Event", Width: 90}, {Title: "Console player", Width: 140}, {Title: "Assigned account", Width: 190}, {Title: "Server", Width: 170}, {Title: "Duration", Width: 80}, {Title: "Reason", Width: 250}, {Title: "Alert", Width: 160}}},
 	}}
-	w := MainWindow{Visible: !a.startHidden, AssignTo: &a.mw, Title: "NetherNet Multi-Server Administrator", Icon: 2, MinSize: Size{Width: 640, Height: 420}, Size: Size{Width: 1280, Height: 760}, Layout: VBox{}, Children: []Widget{minecraftBanner("NETHERNET", "Minecraft Server Administrator", false), Composite{Layout: HBox{}, Children: []Widget{Label{AssignTo: &a.status, Text: "Connecting to server..."}, HSpacer{}, Label{AssignTo: &a.serverSummary, Text: "Creative: 0  |  Survival: 0  |  Active: 0"}, PushButton{Text: "Refresh", OnClicked: a.refresh}}}, TabWidget{AssignTo: &a.navigation, StretchFactor: 1, Pages: []TabPage{scrollableAdminPage(serversPage), scrollableAdminPage(packsPage), scrollableAdminPage(accountsPage, &a.viewport), scrollableAdminPage(sessionsPage), scrollableAdminPage(a.migrationTab()), scrollableAdminPage(a.updatesTab()), scrollableAdminPage(a.onlineTab())}}, GroupBox{Title: "Activity", MinSize: Size{Height: 160}, MaxSize: Size{Height: 160}, Layout: VBox{}, Children: []Widget{TextEdit{AssignTo: &a.events, ReadOnly: true, MinSize: Size{Height: 100}, Text: "Account passwords and authentication tokens are never shown here.\r\n"}}}}}
+	w := MainWindow{Visible: !a.startHidden, AssignTo: &a.mw, Title: "NetherNet Multi-Server Administrator", Icon: 2, MinSize: Size{Width: 640, Height: 420}, Size: Size{Width: 1280, Height: 760}, Layout: VBox{}, Children: []Widget{minecraftAdministratorBanner(), Composite{Layout: HBox{}, Children: []Widget{Label{AssignTo: &a.status, Text: "Connecting to server..."}, HSpacer{}, Label{AssignTo: &a.serverSummary, Text: "Creative: 0  |  Survival: 0  |  Active: 0"}, PushButton{Text: "Refresh", OnClicked: a.refresh}}}, TabWidget{AssignTo: &a.navigation, StretchFactor: 1, Pages: []TabPage{scrollableAdminPage(serversPage), scrollableAdminPage(packsPage), scrollableAdminPage(accountsPage, &a.viewport), scrollableAdminPage(sessionsPage), scrollableAdminPage(a.migrationTab()), scrollableAdminPage(a.updatesTab()), scrollableAdminPage(a.onlineTab())}}, GroupBox{AssignTo: &a.activity, Title: "Activity", MinSize: Size{Height: 96}, MaxSize: Size{Height: 96}, Layout: VBox{}, Children: []Widget{TextEdit{AssignTo: &a.events, ReadOnly: true, MinSize: Size{Height: 40}, Text: "Account passwords and authentication tokens are never shown here.\r\n"}}}}}
 	if err := w.Create(); err != nil {
 		return err
 	}
@@ -282,6 +283,7 @@ func (a *adminWindow) create() error {
 		fitAdministratorToWorkArea(a.mw)
 	})
 	installAdaptiveServerRows(a.servers, &a.serverModel)
+	installAdministratorDensity(a)
 	a.updateActions()
 	return nil
 }

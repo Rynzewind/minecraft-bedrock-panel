@@ -67,8 +67,17 @@ func TestAchievementMessageHasItsOwnFullWidthRow(t *testing.T) {
 			if info.Width < a.survivalAchievementInfo.IntFrom96DPI(600) {
 				t.Errorf("achievement message squeezed to %d pixels", info.Width)
 			}
-			if info.Height < a.survivalAchievementInfo.MinSizeHint().Height {
-				t.Errorf("achievement message height %d clips required %d", info.Height, a.survivalAchievementInfo.MinSizeHint().Height)
+			canvas, err := a.survivalAchievementInfo.CreateCanvas()
+			if err != nil {
+				t.Fatal(err)
+			}
+			measured, _, err := canvas.MeasureTextPixels(a.survivalAchievementInfo.Text(), a.survivalAchievementInfo.Font(), walk.Rectangle{Width: info.Width, Height: 10000}, walk.TextWordbreak)
+			canvas.Dispose()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if info.Height < measured.Height {
+				t.Errorf("achievement message height %d clips required %d", info.Height, measured.Height)
 			}
 			a.mw.Close()
 		})
