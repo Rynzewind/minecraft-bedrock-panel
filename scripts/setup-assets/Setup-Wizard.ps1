@@ -194,7 +194,7 @@ Servers, addons and saved selections restored. Bindings match the entered addres
  }catch{Set-NNWizardStatus ('Needs attention: '+$_.Exception.Message+"`r`nConfiguration backups/journals are retained. Correct the issue and retry; do not restore over existing worlds.")}
  finally{$script:WizardBusy=$false;foreach($control in $script:WizardFields.form.Controls){$control.Enabled=$true};if($script:RepairMode){$script:WizardFields.restore.Enabled=$false};Update-NNWizardMode}
 }
-function Set-NNWizardWorlds($Servers){
+function Set-NNWizardWorlds($Servers,[switch]$ResetAddresses){
  $panel=$script:WizardFields.worldPanel;if(-not $panel){return}
  $saved=@{};if($script:WizardWorldFields){foreach($id in $script:WizardWorldFields.Keys){$saved[$id]=$script:WizardWorldFields[$id].Text}}
  foreach($control in @($panel.Controls)){$panel.Controls.Remove($control);$control.Dispose()}
@@ -203,7 +203,7 @@ function Set-NNWizardWorlds($Servers){
   $id=[string]$server.id;if(-not $id){$id=[string]$server.name};if(-not $id -or $script:WizardWorldFields.Contains($id)){throw 'Every world needs a distinct ID.'}
   $label=[Windows.Forms.Label]::new();$label.Text=([string]$server.name+' static IP:');$label.Location=[Drawing.Point]::new(0,$row*32+4);$label.Size=[Drawing.Size]::new(240,25)
   $input=[Windows.Forms.TextBox]::new();$input.Location=[Drawing.Point]::new(250,$row*32);$input.Size=[Drawing.Size]::new(550,25)
-  if($server.backend){$input.Text=($server.backend -split ':')[0]}elseif($saved.ContainsKey($id)){$input.Text=$saved[$id]}
+  if(-not $ResetAddresses -and $saved.ContainsKey($id) -and $saved[$id]){$input.Text=$saved[$id]}elseif($server.backend){$input.Text=($server.backend -split ':')[0]}
   $panel.Controls.Add($label);$panel.Controls.Add($input);$script:WizardWorldFields[$id]=$input;$script:WizardFields[$id]=$input;$row++
  }
 }
@@ -230,7 +230,7 @@ function New-NNSetupWindow {
  $panel=Add-Field 'panel' 'Button' 'Open panel' 735 405 150 32;$panel.Add_Click({Invoke-NNWizardAction 'panel'})
  $status=Add-Field 'status' 'TextBox' 'Restore to a fresh folder, review the active adapter and static server IPs, then configure Windows. No network changes occur until you confirm the preview and Windows UAC prompt.' 15 455 870 245;$status.Multiline=$true;$status.ReadOnly=$true;$status.ScrollBars='Vertical';$status.Anchor='Top,Bottom,Left,Right'
  foreach($control in $form.Controls){if($control.Top -ge 216){$control.Top+=70}};$form.Height+=70
- $script:WizardFields.root.Add_Leave({$path=Join-Path $script:WizardFields.root.Text 'MultiServer/config.json';if(Test-Path -LiteralPath $path){try{$cfg=Get-Content -LiteralPath $path -Raw|ConvertFrom-Json;Set-NNWizardWorlds $cfg.servers}catch{Set-NNWizardStatus $_.Exception.Message}}})
+ $script:WizardFields.root.Add_Leave({$path=Join-Path $script:WizardFields.root.Text 'MultiServer/config.json';if(Test-Path -LiteralPath $path){try{$cfg=Get-Content -LiteralPath $path -Raw|ConvertFrom-Json;Set-NNWizardWorlds $cfg.servers -ResetAddresses}catch{Set-NNWizardStatus $_.Exception.Message}}})
  $form.Add_FormClosing({param($sender,$eventArgs);if($script:WizardBusy){$eventArgs.Cancel=$true}})
  $form.Height+=40;$form.MinimumSize=[Drawing.Size]::new(840,740)
  foreach($control in $form.Controls){$control.Top+=40};$status.Height=245
@@ -244,7 +244,7 @@ try{
  Refresh-NNWizardAdapters
  if($RepairRoot){$script:WizardFields.root.Text=$RepairRoot;$script:WizardFields.restore.Enabled=$false;$form.Text='NetherNet - Repair Network Configuration';$cfg=Get-Content -LiteralPath (Join-Path $RepairRoot 'MultiServer/config.json') -Raw -Encoding UTF8|ConvertFrom-Json
   for($i=0;$i -lt $script:WizardRows.Count;$i++){if($script:WizardRows[$i].primary_ip -eq $cfg.interface_ip){$script:WizardFields.adapter.SelectedIndex=$i}}
-  Set-NNWizardWorlds $cfg.servers
+  Set-NNWizardWorlds $cfg.servers -ResetAddresses
   $manifest=Join-Path $RepairRoot 'MultiServer/installation-resources.json';if(Test-Path $manifest){$saved=Get-Content $manifest -Raw|ConvertFrom-Json;$index=@('none','logon','boot').IndexOf($saved.startup);if($index -ge 0){$script:WizardFields.startup.SelectedIndex=$index}}
  }
 }catch{Set-NNWizardStatus $_.Exception.Message}
