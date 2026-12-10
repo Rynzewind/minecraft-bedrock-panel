@@ -123,7 +123,7 @@ func StartRemoteGateway(ctx context.Context, bindAddress string, opts RemoteGate
 	if err != nil {
 		return nil, fmt.Errorf("start authenticated remote gateway: %w", err)
 	}
-	target := Target{Name: opts.Server.Name, BackendURL: opts.Server.BackendURL(), Listener: listener.authenticatedGatewayListener.Listener}
+	target := Target{ServerID: opts.Server.EffectiveID(), Name: opts.Server.Name, BackendURL: opts.Server.BackendURL(), Listener: listener.authenticatedGatewayListener.Listener}
 	run := func(sessionCtx context.Context, raw remoteGatewayConnection) {
 		inbound := raw.(*minecraft.Conn)
 		xuid := inbound.IdentityData().XUID

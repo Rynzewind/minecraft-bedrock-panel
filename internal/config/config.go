@@ -39,6 +39,7 @@ type Config struct {
 }
 
 type Server struct {
+	Disabled              bool     `json:"disabled,omitempty"`
 	ID                    string   `json:"id,omitempty"`
 	Process               *Process `json:"process,omitempty"`
 	Name                  string   `json:"name"`
@@ -65,6 +66,14 @@ type Process struct {
 }
 
 func (s Server) ProcessConfigured() bool { return s.Process != nil }
+
+// EffectiveID is the identity used by the supervisor, including legacy configurations.
+func (s Server) EffectiveID() string {
+	if s.ID != "" {
+		return s.ID
+	}
+	return s.Name
+}
 
 func (s Server) BackendURL() string { return "http://" + s.Backend }
 

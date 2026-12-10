@@ -11,7 +11,9 @@ type updateManager interface {
 	Busy() bool
 	Status() serverupdate.Status
 	Check(context.Context) (serverupdate.Check, error)
+	CheckAutomatic(context.Context) (serverupdate.Check, error)
 	Start(context.Context, string) (serverupdate.Status, error)
+	StartAutomatic(context.Context, string, func() (func(), error)) (serverupdate.Status, error)
 	Recover(context.Context, bool) (serverupdate.Status, error)
 }
 

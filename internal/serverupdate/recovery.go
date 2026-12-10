@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"nethernet-multi-server/internal/config"
 	"nethernet-multi-server/internal/supervisor"
 	"os"
 	"path/filepath"
@@ -27,31 +28,63 @@ func (m *Manager) Recover(ctx context.Context, ack bool) (Status, error) {
 	if e := noLinks(backup); e != nil {
 		return Status{}, e
 	}
-	for _, s := range m.s.Statuses() {
-		if s.State != supervisor.Stopped && s.State != supervisor.Failed {
-			return Status{}, fmt.Errorf("stop all servers before recovery")
-		}
-	}
 	if e := verifyBackup(backup); e != nil {
 		return Status{}, e
+	}
+	// Scoped automatic backups keep the complete original config for rollback.
+	// Only the verified selection has server trees to restore.
+	var scope backupScope
+	scopeBytes, err := os.ReadFile(filepath.Join(backup, scopeFile))
+	if err == nil {
+		if err = json.Unmarshal(scopeBytes, &scope); err != nil {
+			return Status{}, err
+		}
+	} else if !os.IsNotExist(err) {
+		return Status{}, err
+	}
+	skipped := make(map[string]bool, len(scope.SkippedDisabled))
+	for _, id := range scope.SkippedDisabled {
+		skipped[id] = true
 	}
 	b, e := os.ReadFile(filepath.Join(backup, "config.json"))
 	if e != nil {
 		return Status{}, e
 	}
-	var cfg struct {
-		Servers []struct {
-			ID      string
-			Process struct {
-				WorkingDirectory string `json:"working_directory"`
-			} `json:"process"`
-		} `json:"servers"`
-	}
+	var cfg config.Config
 	if e = json.Unmarshal(b, &cfg); e != nil {
 		return Status{}, e
 	}
+	selected := cfg.Servers[:0]
 	for _, s := range cfg.Servers {
-		if !safeID(s.ID) || !within(m.root, s.Process.WorkingDirectory) || filepath.Clean(s.Process.WorkingDirectory) == filepath.Clean(m.root) {
+		s.ID = s.EffectiveID()
+		if skipped[s.ID] {
+			if !s.Disabled {
+				return Status{}, fmt.Errorf("update backup excludes an enabled world: %s", s.ID)
+			}
+			continue
+		}
+		selected = append(selected, s)
+	}
+	if len(selected) == 0 || len(selected)+len(skipped)!=len(cfg.Servers) {
+		return Status{}, fmt.Errorf("invalid update backup scope")
+	}
+	cfg.Servers = selected
+	selectedIDs := make(map[string]bool, len(selected))
+	for _, s := range selected {
+		selectedIDs[s.ID] = true
+	}
+	for _, s := range m.s.Statuses() {
+		if skipped[s.ID] {continue}
+		if s.State != supervisor.Stopped && s.State != supervisor.Failed {
+			return Status{}, fmt.Errorf("stop %s before recovery",s.ID)
+		}
+		delete(selectedIDs, s.ID)
+	}
+	if len(selectedIDs) != 0 {
+		return Status{}, fmt.Errorf("cannot verify all selected server states for recovery")
+	}
+	for _, s := range cfg.Servers {
+		if !safeID(s.ID) || s.Process == nil || !within(m.root, s.Process.WorkingDirectory) || filepath.Clean(s.Process.WorkingDirectory) == filepath.Clean(m.root) {
 			return Status{}, fmt.Errorf("unsafe recovery server location")
 		}
 		stage := filepath.Join(backup, "recovery-staging", s.ID)

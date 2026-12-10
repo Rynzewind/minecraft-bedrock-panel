@@ -31,11 +31,20 @@ func (c *Controller) handleAutomaticSettings(raw json.RawMessage, save bool) (an
 	}
 	return c.automatic.Set(p.Servers, p.Addons)
 }
-func (c *Controller) automaticIdle() bool {
+func (c *Controller) enabledWorlds() []supervisor.Status {
 	if c.supervisor == nil {
-		return false
+		return nil
 	}
-	states := c.supervisor.Statuses()
+	var states []supervisor.Status
+	for _, s := range c.supervisor.Statuses() {
+		if !s.Disabled {
+			states = append(states, s)
+		}
+	}
+	return states
+}
+func (c *Controller) automaticIdle() bool {
+	states := c.enabledWorlds()
 	if len(states) == 0 {
 		return false
 	}
@@ -53,7 +62,7 @@ func (c *Controller) automaticBlocked() bool {
 	return c.shuttingDown || c.migration != nil && c.migration.Busy() || c.updates != nil && (c.updates.Busy() || c.updates.Status().Recovery)
 }
 func (c *Controller) automaticPending() bool {
-	for _, s := range c.supervisor.Statuses() {
+	for _, s := range c.enabledWorlds() {
 		if c.packs != nil && len(c.packs.Pending(s.ID)) > 0 || c.settings != nil && c.settings.Pending(s.ID) {
 			return true
 		}
@@ -123,7 +132,7 @@ func (c *Controller) automaticCycle(ctx context.Context) (string, error) {
 
 	serverNote := ""
 	if settings.Servers && c.updates != nil {
-		check, checkErr := c.updates.Check(ctx)
+		check, checkErr := c.updates.CheckAutomatic(ctx)
 		if checkErr != nil {
 			serverNote = "Server check needs review: " + checkErr.Error() + ". "
 		} else if check.Needed {
@@ -136,7 +145,7 @@ func (c *Controller) automaticCycle(ctx context.Context) (string, error) {
 				if !c.automaticIdle() {
 					return "", errors.New("players joined; server update postponed")
 				}
-				_, startErr := c.automaticCall(ctx, "updates.start", map[string]string{"version": check.Release.Version})
+				startErr := c.startAutomaticServerUpdate(ctx, check.Release.Version)
 				if startErr != nil {
 					return "", startErr
 				}
@@ -174,9 +183,9 @@ func (c *Controller) automaticCycle(ctx context.Context) (string, error) {
 			continue
 		}
 		var targets []string
-		for id, state := range pack.Servers {
-			if state.Enabled {
-				targets = append(targets, id)
+		for _, world := range c.enabledWorlds() {
+			if pack.Servers[world.ID].Enabled {
+				targets = append(targets, world.ID)
 			}
 		}
 		if len(targets) == 0 {
@@ -199,7 +208,15 @@ func (c *Controller) automaticCycle(ctx context.Context) (string, error) {
 		if src.LocallyModified || !src.LatestCheckOK || src.VerifiedVersion == nil || src.VerifiedFileID != src.LatestFileID {
 			continue
 		}
-		if !autoVersionNewer(*src.VerifiedVersion, pack.Version) {
+		eligible := targets[:0]
+		for _, id := range targets {
+			deployed := pack.Servers[id]
+			if deployed.VersionKnown && autoVersionNewer(*src.VerifiedVersion, deployed.Version) {
+				eligible = append(eligible, id)
+			}
+		}
+		targets = eligible
+		if len(targets) == 0 {
 			continue
 		}
 		value, err := c.automaticCall(ctx, "addons.download", map[string]any{"UUID": pack.UUID, "FileID": src.LatestFileID, "Servers": targets})
@@ -242,6 +259,22 @@ func autoVersionNewer(a, b [3]int) bool {
 	}
 	return false
 }
+func (c *Controller) startAutomaticServerUpdate(ctx context.Context, version string) error {
+	c.operationMu.Lock()
+	defer c.operationMu.Unlock()
+	if c.automaticBlocked() || !c.automatic.Get().Servers || !c.automaticIdle() || c.automaticPending() {
+		return errors.New("worlds or maintenance settings changed; server update postponed")
+	}
+	// The updater holds its busy flag throughout the download and installation.
+	// Close admission after download and check again for players who joined.
+	_, err := c.updates.StartAutomatic(ctx, version, func() (func(), error) {
+		if !c.automatic.Get().Servers || !c.automaticIdle() || c.automaticPending() {
+			return nil, errors.New("worlds or maintenance settings changed during download; server update postponed")
+		}
+		return c.reserveEmptyWorlds(c.enabledWorlds())
+	})
+	return err
+}
 func (c *Controller) applyAutomaticAddon(ctx context.Context, p contentpacks.UpdatePreview) (err error) {
 	c.operationMu.Lock()
 	defer c.operationMu.Unlock()
@@ -257,6 +290,23 @@ func (c *Controller) applyAutomaticAddon(ctx context.Context, p contentpacks.Upd
 	if !ok {
 		return errors.New("empty-world stop protection is unavailable")
 	}
+	worlds := make(map[string]supervisor.Status)
+	for _, s := range c.enabledWorlds() {
+		worlds[s.ID] = s
+	}
+	var targets []supervisor.Status
+	for _, id := range p.Servers {
+		s, ok := worlds[id]
+		if !ok {
+			return fmt.Errorf("%s is no longer enabled; add-on update postponed", id)
+		}
+		targets = append(targets, s)
+	}
+	release, err := c.reserveEmptyWorlds(targets)
+	if err != nil {
+		return err
+	}
+	defer release()
 	var stopped []string
 	defer func() {
 		recovery, cancel := context.WithTimeout(context.Background(), 3*time.Minute)

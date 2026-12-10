@@ -9,6 +9,7 @@ import (
 
 func TestPreparedPacksReuseArchivesAndDetectContentChangesWithSameTimestamp(t *testing.T) {
 	root := t.TempDir()
+	t.Setenv("APPDATA", root)
 	world := filepath.Join(root, "worlds", "test")
 	id := "4b8f1c3e-9d52-4a70-b7e0-6c1f8a3d5b92"
 	pack := filepath.Join(root, "resource_packs", id)

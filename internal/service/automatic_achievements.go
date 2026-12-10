@@ -51,7 +51,7 @@ func (c *Controller) survivalHasPlayers(s supervisor.Status) bool {
 	}
 	if c.manager != nil {
 		for _, lease := range c.manager.Snapshot().Active {
-			if lease.Server == s.Name {
+			if lease.ServerID == s.ID {
 				return true
 			}
 		}
@@ -62,12 +62,13 @@ func (c *Controller) automaticAchievementTick(ctx context.Context, now time.Time
 	c.operationMu.Lock()
 	defer c.operationMu.Unlock()
 	s, found := c.survivalState()
-	if !found {
+	if !found || s.Disabled {
 		w.Since = time.Time{}
+		w.Attempted = false
 		return
 	}
 	if c.manager != nil {
-		last := c.manager.LastServerActivity(s.Name)
+		last := c.manager.LastServerActivity(s.ID)
 		if last.After(w.LastActivity) {
 			w.LastActivity = last
 			w.Since = last
@@ -109,7 +110,7 @@ func (c *Controller) automaticAchievementTick(ctx context.Context, now time.Time
 
 func (c *Controller) restoreEmptySurvival(ctx context.Context, m achievementSettings, now time.Time) (err error) {
 	s, found := c.survivalState()
-	if !found || s.State != supervisor.Running || !s.Ready || c.survivalHasPlayers(s) {
+	if !found || s.Disabled || s.State != supervisor.Running || !s.Ready || c.survivalHasPlayers(s) {
 		return errors.New("a player joined or Survival is not ready")
 	}
 	stop, ok := c.supervisor.(interface {
@@ -119,7 +120,7 @@ func (c *Controller) restoreEmptySurvival(ctx context.Context, m achievementSett
 		return errors.New("empty-server stop protection is unavailable")
 	}
 	if c.manager != nil {
-		release, gateErr := c.manager.BeginServerMaintenanceAfterIdle(s.Name, now.Add(-5*time.Minute))
+		release, gateErr := c.manager.BeginServerMaintenanceAfterIdle(s.ID, now.Add(-5*time.Minute))
 		if gateErr != nil {
 			return gateErr
 		}

@@ -123,16 +123,22 @@ func (m *Manager) phase(p, msg string) error {
 	return m.save()
 }
 func (m *Manager) Check(ctx context.Context) (Check, error) {
+	return m.check(ctx, false)
+}
+func (m *Manager) CheckAutomatic(ctx context.Context) (Check, error) {
+	return m.check(ctx, true)
+}
+func (m *Manager) check(ctx context.Context, automatic bool) (Check, error) {
 	r, e := latest(ctx)
 	if e != nil {
 		return Check{}, e
 	}
-	cfg, e := m.load()
+	targets, e := m.loadTargets(automatic)
 	if e != nil {
 		return Check{}, e
 	}
 	out := Check{Release: r}
-	for _, s := range cfg.Servers {
+	for _, s := range targets.servers {
 		v := s.Version
 		if live := logVersion(m.s.RecentLog(s.ID)); compareVersion(live, v) > 0 {
 			v = live
@@ -149,6 +155,15 @@ func (m *Manager) Check(ctx context.Context) (Check, error) {
 	return out, nil
 }
 func (m *Manager) Start(ctx context.Context, version string) (Status, error) {
+	return m.start(ctx, version, nil)
+}
+func (m *Manager) StartAutomatic(ctx context.Context, version string, reserve func() (func(), error)) (Status, error) {
+	if reserve == nil {
+		return Status{}, errors.New("automatic updates require an admission guard")
+	}
+	return m.start(ctx, version, reserve)
+}
+func (m *Manager) start(ctx context.Context, version string, reserve func() (func(), error)) (Status, error) {
 	m.mu.Lock()
 	if m.busy || m.status.Recovery {
 		m.mu.Unlock()
@@ -183,8 +198,15 @@ func (m *Manager) Start(ctx context.Context, version string) (Status, error) {
 		jobCtx, cancel := context.WithTimeout(context.Background(), 45*time.Minute)
 		defer cancel()
 		data, err := get(jobCtx, officialClient(), r.URL, 512<<20)
+		if err == nil && reserve != nil {
+			var release func()
+			release, err = reserve()
+			if err == nil {
+				defer release()
+			}
+		}
 		if err == nil {
-			err = m.apply(jobCtx, r, data)
+			err = m.applyUpdate(jobCtx, r, data, reserve != nil)
 		}
 		m.mu.Lock()
 		defer m.mu.Unlock()
@@ -204,28 +226,43 @@ func (m *Manager) Start(ctx context.Context, version string) (Status, error) {
 	}()
 	return m.Status(), nil
 }
-func (m *Manager) load() (config.Config, error) {
+
+type updateTargets struct {
+	servers []config.Server
+	skipped []string
+	ids     map[string]bool
+}
+
+func (m *Manager) loadTargets(automatic bool) (updateTargets, error) {
+	targets := updateTargets{ids: make(map[string]bool)}
 	b, e := os.ReadFile(m.path)
 	if e != nil {
-		return config.Config{}, e
+		return targets, e
 	}
 	var cfg config.Config
 	e = json.Unmarshal(b, &cfg)
 	if e != nil {
-		return cfg, e
-	}
-	if len(cfg.Servers) == 0 {
-		return cfg, fmt.Errorf("no servers configured")
+		return targets, e
 	}
 	for _, s := range cfg.Servers {
+		s.ID = s.EffectiveID()
+		if automatic && s.Disabled {
+			targets.skipped = append(targets.skipped, s.ID)
+			continue
+		}
 		if !safeID(s.ID) || s.Process == nil || !within(m.root, s.Process.WorkingDirectory) || filepath.Clean(s.Process.WorkingDirectory) == filepath.Clean(m.root) || !strings.EqualFold(filepath.Base(s.Process.Executable), "bedrock_server.exe") {
-			return cfg, fmt.Errorf("unsupported server location: %s", s.ID)
+			return targets, fmt.Errorf("unsupported server location: %s", s.ID)
 		}
 		if e = noLinks(s.Process.WorkingDirectory); e != nil {
-			return cfg, e
+			return targets, e
 		}
+		targets.servers = append(targets.servers, s)
+		targets.ids[s.ID] = true
 	}
-	return cfg, nil
+	if len(targets.servers) == 0 {
+		return targets, errors.New("no servers selected for update")
+	}
+	return targets, nil
 }
 func within(root, path string) bool {
 	r, e := filepath.Rel(root, path)
@@ -296,9 +333,14 @@ func copyTree(src, dst string) error {
 		return copyVerified(p, out)
 	})
 }
-func (m *Manager) validateStoppedOrRunning() ([]string, error) {
+func (m *Manager) validateStoppedOrRunning(targets updateTargets) ([]string, error) {
 	var ids []string
+	seen := map[string]bool{}
 	for _, s := range m.s.Statuses() {
+		if !targets.ids[s.ID] {
+			continue
+		}
+		seen[s.ID] = true
 		if s.Players > 0 {
 			return nil, fmt.Errorf("%s has connected players; update when everyone has left", s.ID)
 		}
@@ -310,21 +352,24 @@ func (m *Manager) validateStoppedOrRunning() ([]string, error) {
 			return nil, fmt.Errorf("%s is not safe for maintenance: %s", s.ID, s.State)
 		}
 	}
+	if len(seen) != len(targets.ids) {
+		return nil, errors.New("cannot verify all selected server states")
+	}
 	return ids, nil
 }
-func (m *Manager) apply(ctx context.Context, r Release, data []byte) (err error) {
+func (m *Manager) applyUpdate(ctx context.Context, r Release, data []byte, automatic bool) (err error) {
 	if !r.Compatible {
 		return errors.New(r.Reason)
 	}
-	running, e := m.validateStoppedOrRunning()
+	targets, e := m.loadTargets(automatic)
 	if e != nil {
 		return e
 	}
-	cfg, e := m.load()
+	running, e := m.validateStoppedOrRunning(targets)
 	if e != nil {
 		return e
 	}
-	for _, srv := range cfg.Servers {
+	for _, srv := range targets.servers {
 		if compareVersion(srv.Version, r.Version) > 0 || compareVersion(logVersion(m.s.RecentLog(srv.ID)), r.Version) > 0 {
 			return fmt.Errorf("server %s is newer than target; downgrade blocked", srv.ID)
 		}
@@ -357,7 +402,7 @@ func (m *Manager) apply(ctx context.Context, r Release, data []byte) (err error)
 	if e = m.phase("stopping", "Stopping servers cleanly before verified backups."); e != nil {
 		return e
 	}
-	running, e = m.validateStoppedOrRunning()
+	running, e = m.validateStoppedOrRunning(targets)
 	if e != nil {
 		return e
 	}
@@ -372,7 +417,7 @@ func (m *Manager) apply(ctx context.Context, r Release, data []byte) (err error)
 			m.status.Recovery = true
 			m.mu.Unlock()
 			for _, s := range m.s.Statuses() {
-				if s.State == supervisor.Running {
+				if targets.ids[s.ID] && s.State == supervisor.Running {
 					stopCtx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 					_ = m.s.Stop(stopCtx, s.ID)
 					cancel()
@@ -421,14 +466,14 @@ func (m *Manager) apply(ctx context.Context, r Release, data []byte) (err error)
 		}
 	}
 	for _, s := range m.s.Statuses() {
-		if s.State != supervisor.Stopped && s.State != supervisor.Failed {
+		if targets.ids[s.ID] && s.State != supervisor.Stopped && s.State != supervisor.Failed {
 			return fmt.Errorf("%s did not stop", s.ID)
 		}
 	}
 	if e = m.phase("backup", "Copying and verifying worlds, add-ons and configuration."); e != nil {
 		return e
 	}
-	for _, s := range cfg.Servers {
+	for _, s := range targets.servers {
 		destination := filepath.Join(backup, "servers", s.ID)
 		if m.reuseServerBackup(r, hash, s.ID, s.Process.WorkingDirectory, destination) {
 			continue
@@ -439,6 +484,15 @@ func (m *Manager) apply(ctx context.Context, r Release, data []byte) (err error)
 	}
 	if e = copyVerified(m.path, filepath.Join(backup, "config.json")); e != nil {
 		return e
+	}
+	if len(targets.skipped) > 0 {
+		scope, err := json.MarshalIndent(backupScope{SkippedDisabled: targets.skipped}, "", "  ")
+		if err != nil {
+			return err
+		}
+		if err = atomicWrite(filepath.Join(backup, scopeFile), scope); err != nil {
+			return err
+		}
 	}
 	for _, name := range []string{"account-store", "identities", "content-staging", "server-settings", "player-permissions"} {
 		src := filepath.Join(m.root, "MultiServer", name)
@@ -461,7 +515,7 @@ func (m *Manager) apply(ctx context.Context, r Release, data []byte) (err error)
 		return e
 	}
 	modified = true
-	for _, s := range cfg.Servers {
+	for _, s := range targets.servers {
 		if e = installSoftware(stage, s.Process.WorkingDirectory); e != nil {
 			return e
 		}
@@ -474,13 +528,27 @@ func (m *Manager) apply(ctx context.Context, r Release, data []byte) (err error)
 	if e = json.Unmarshal(b, &raw); e != nil {
 		return e
 	}
-	var servers []map[string]json.RawMessage
+	var servers []json.RawMessage
 	if e = json.Unmarshal(raw["servers"], &servers); e != nil {
 		return e
 	}
-	for _, s := range servers {
+	for i, row := range servers {
+		var server config.Server
+		if e = json.Unmarshal(row, &server); e != nil {
+			return e
+		}
+		if !targets.ids[server.EffectiveID()] {
+			continue
+		}
+		var s map[string]json.RawMessage
+		if e = json.Unmarshal(row, &s); e != nil {
+			return e
+		}
 		s["version"], _ = json.Marshal(r.Version)
 		s["protocol"], _ = json.Marshal(r.Protocol)
+		if servers[i], e = json.Marshal(s); e != nil {
+			return e
+		}
 	}
 	raw["servers"], _ = json.Marshal(servers)
 	b, e = json.MarshalIndent(raw, "", "  ")
@@ -525,7 +593,7 @@ func (m *Manager) apply(ctx context.Context, r Release, data []byte) (err error)
 			}
 		}
 		if ready {
-			for _, srv := range cfg.Servers {
+			for _, srv := range targets.servers {
 				for _, id := range running {
 					if srv.ID == id && srv.Backend != "" {
 						conn, e := net.DialTimeout("tcp4", srv.Backend, 2*time.Second)

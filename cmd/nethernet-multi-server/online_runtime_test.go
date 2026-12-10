@@ -71,6 +71,11 @@ func TestOnlineAdmissionUsesLatestSettingsACLAndReadiness(t *testing.T) {
 	if !onlineRuntimeAuthorized(manager, "a", "123", live) {
 		t.Fatal("explicit authorized player rejected")
 	}
+	live.Disabled = true
+	if onlineRuntimeAuthorized(manager, "a", "123", live) {
+		t.Fatal("disabled world admitted player")
+	}
+	live.Disabled = false
 	live.Ready = false
 	if onlineRuntimeAuthorized(manager, "a", "123", live) {
 		t.Fatal("unready BDS admitted player")

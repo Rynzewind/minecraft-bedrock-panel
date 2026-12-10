@@ -56,7 +56,8 @@ func (p *updatesPage) quickUpdateIDs(selectedOnly bool) []quickAddonRequest {
 			if pack.UUID != row.UUID {
 				continue
 			}
-			for _, id := range []string{"creative", "survival"} {
+			for _, world := range p.a.cfg.Servers {
+				id := world.EffectiveID()
 				if pack.Servers[id].Enabled {
 					targets = append(targets, id)
 				}
@@ -228,6 +229,10 @@ func (p *updatesPage) applyQuickUpdates(targets []string) {
 		status, ok := byID[id]
 		if !ok {
 			p.completeQuickApply(fmt.Errorf("%s server was not found", id))
+			return
+		}
+		if status.Disabled {
+			p.completeQuickApply(fmt.Errorf("%s is disabled. Use Content Packs to apply its staged changes while stopped", status.Name))
 			return
 		}
 		if status.Players > 0 {

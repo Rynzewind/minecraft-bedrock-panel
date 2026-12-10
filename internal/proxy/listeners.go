@@ -25,6 +25,7 @@ import (
 )
 
 type Target struct {
+	ServerID    string
 	Name        string
 	BackendURL  string
 	NetworkID   uint64
@@ -33,7 +34,7 @@ type Target struct {
 }
 
 func targetMetadata(server config.Server, networkID uint64) Target {
-	return Target{Name: server.Name, BackendURL: server.BackendURL(), NetworkID: networkID}
+	return Target{ServerID: server.EffectiveID(), Name: server.Name, BackendURL: server.BackendURL(), NetworkID: networkID}
 }
 
 func ObserveAccepted(ctx context.Context, targets []Target, log *slog.Logger) {
@@ -61,14 +62,17 @@ func StartListeners(ctx context.Context, service *lan.Service, servers []config.
 	}
 	targets := make([]Target, 0, len(servers))
 	for _, server := range servers {
-		if _, err := activeResourcePacks(server); err != nil {
-			CloseTargets(targets)
-			return nil, fmt.Errorf("prepare resource packs for %s: %w", server.Name, err)
-		}
+
 		networkID, err := server.ParsedNetworkID()
 		if err != nil {
 			CloseTargets(targets)
 			return nil, fmt.Errorf("server %q network ID: %w", server.Name, err)
+		}
+		if service.Available(networkID) {
+			if _, err := activeResourcePacks(server); err != nil {
+				CloseTargets(targets)
+				return nil, fmt.Errorf("prepare resource packs for %s: %w", server.Name, err)
+			}
 		}
 		key, fingerprint, err := identities.LoadOrCreate(networkID)
 		if err != nil {
@@ -79,6 +83,7 @@ func StartListeners(ctx context.Context, service *lan.Service, servers []config.
 		network := minecraft.NetherNet{Signaling: nativeLANSignaling{service.Signaling(networkID)}, ListenConfig: listenerConfig(ctx, key, targetLog), Log: targetLog}
 		listener, err := (minecraft.ListenConfig{
 			ErrorLog:             targetLog,
+			Allow:                lanWorldAdmission(service, networkID),
 			TexturePacksRequired: texturePacksRequired(server),
 			FetchResourcePacks: func(_ login.IdentityData, _ login.ClientData, current []*resource.Pack) []*resource.Pack {
 				packs, loadErr := activeResourcePacks(server)
@@ -190,4 +195,20 @@ func CloseTargets(targets []Target) {
 			_ = target.Listener.Close()
 		}
 	}
+}
+
+func lanWorldAdmission(service *lan.Service, networkID uint64) func(net.Addr, login.IdentityData, login.ClientData) (string, bool) {
+	return func(net.Addr, login.IdentityData, login.ClientData) (string, bool) {
+		if !service.Available(networkID) {
+			return "World is disabled.", false
+		}
+		return "", true
+	}
+}
+
+func (t Target) admissionKey() string {
+	if t.ServerID != "" {
+		return t.ServerID
+	}
+	return t.Name
 }

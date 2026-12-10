@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"syscall"
@@ -105,6 +106,14 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		}
 		return nil
 	}})
+	accountManager.SetServerDisabledChecker(func(key string) bool {
+		for _, server := range cfg.Servers {
+			if server.EffectiveID() == key {
+				return serverManager.Status(server.EffectiveID()).Disabled
+			}
+		}
+		return true
+	})
 	serverManager.DetectExternal(cfg.Servers)
 	go func() {
 		ticker := time.NewTicker(2 * time.Second)
@@ -119,6 +128,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		}
 	}()
 	controller := adminservice.NewManagedController(accountStore, accountManager, accounts.LiveAuthenticator{}, serverManager, packManager)
+	controller.SetServerConfigPath(configPath)
 	controller.SetServerSettings(settingsManager)
 	controller.SetPlayerPermissions(permissionsManager)
 	controller.SetSessionHistory(historyStore)
@@ -162,7 +172,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		<-ctx.Done()
 		return 0
 	}
-	if !waitForManagedNetwork(ctx, cfg, stdout) {
+	if !waitForManagedNetwork(ctx, cfg, stdout, serverManager.Status) {
 		return 0
 	}
 	go controller.RunAutomaticUpdates(ctx)
@@ -190,13 +200,19 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	if err != nil {
 		fmt.Fprintf(stderr, "Error: listen on UDP %s: %v\n", cfg.Listen, err)
 		if strings.Contains(strings.ToLower(err.Error()), "address already in use") {
-			fmt.Fprintln(stderr, "UDP 7551 is already in use. Set enable-lan-visibility=false on both BDS instances and check whether another process owns the port.")
+			fmt.Fprintln(stderr, "UDP 7551 is already in use. Set enable-lan-visibility=false on the configured BDS instances and check whether another process owns the port.")
 		}
 		return 1
 	}
 
 	logger := proxyservice.ConnectionDiagnosticsLogger(slog.New(slog.NewTextHandler(stdout, &slog.HandlerOptions{Level: slog.LevelInfo})), filepath.Join(filepath.Dir(configPath), "online", "diagnostics", "connections.log"))
 	service := lan.New(conn, advertisements, logger)
+	worldIDs := map[uint64]string{}
+	for _, server := range cfg.Servers {
+		id, _ := strconv.ParseUint(server.NetworkID, 10, 64)
+		worldIDs[id] = server.EffectiveID()
+	}
+	service.SetAvailability(func(id uint64) bool { key, ok := worldIDs[id]; return ok && !serverManager.Status(key).Disabled })
 	targets, err := startListeners(ctx, service, cfg.Servers, identitystore.Store{Directory: config.IdentityDirectory(configPath)}, logger)
 	if err != nil {
 		_ = conn.Close()
@@ -213,7 +229,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 				case <-ctx.Done():
 					return
 				case <-ticker.C:
-					if stopAdvertisingOnDrift(cfg, func() { _ = conn.Close(); proxyservice.CloseTargets(targets) }) {
+					if stopAdvertisingOnDrift(runtimeWorldConfig(cfg, serverManager.Status), func() { _ = conn.Close(); proxyservice.CloseTargets(targets) }) {
 						logger.Error("Network bindings changed; advertising stopped. Administration remains available. Use Repair Network Configuration, then restart the helper.")
 						return
 					}

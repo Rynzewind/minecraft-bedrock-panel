@@ -188,7 +188,7 @@ func (a *adminWindow) startRecovery() {
 		cancel()
 		failed := err != nil
 		for _, s := range states {
-			if s.State == supervisor.Failed {
+			if !s.Disabled && s.State == supervisor.Failed {
 				failed = true
 			}
 		}

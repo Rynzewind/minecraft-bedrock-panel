@@ -128,20 +128,31 @@ func TestServersPageActionsReachableByScrolling(t *testing.T) {
 			if !vertical {
 				t.Error("page cannot scroll")
 			}
-			for i := 0; i < 3; i++ {
-				win.SendMessage(view.Handle(), win.WM_VSCROLL, win.SB_PAGEDOWN, 0)
-			}
+
 			time.AfterFunc(200*time.Millisecond, func() {
 				a.mw.Synchronize(func() {
 					var client win.RECT
 					var origin win.POINT
 					win.GetClientRect(view.Handle(), &client)
 					win.ClientToScreen(view.Handle(), &origin)
-					for _, button := range []*walk.PushButton{a.startAll, a.serverSettingsButton} {
-						var r win.RECT
-						win.GetWindowRect(button.Handle(), &r)
-						if r.Top < origin.Y || r.Bottom > origin.Y+client.Bottom {
-							t.Errorf("%s not reachable after scrolling: %+v viewport %+v", button.Text(), r, client)
+					buttons := []*walk.PushButton{a.startAll, a.serverSettingsButton, a.toggleWorld}
+					visible := make(map[*walk.PushButton]bool)
+					for step := 0; step < 60; step++ {
+						for _, button := range buttons {
+							var r win.RECT
+							win.GetWindowRect(button.Handle(), &r)
+							if r.Top >= origin.Y && r.Bottom <= origin.Y+client.Bottom {
+								visible[button] = true
+							}
+						}
+						if len(visible) == len(buttons) {
+							break
+						}
+						win.SendMessage(view.Handle(), win.WM_VSCROLL, win.SB_LINEDOWN, 0)
+					}
+					for _, button := range buttons {
+						if !visible[button] {
+							t.Errorf("%s not reachable by scrolling within viewport %+v", button.Text(), client)
 						}
 					}
 					a.mw.Close()

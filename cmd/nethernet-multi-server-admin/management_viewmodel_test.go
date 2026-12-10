@@ -33,7 +33,7 @@ func TestPackRowsPreserveUUIDAndType(t *testing.T) {
 	if len(rows) != 1 || rows[0].UUID != "u" || rows[0].Type != "behavior" {
 		t.Fatalf("rows=%+v", rows)
 	}
-	if rows[0].Creative != "Disabled (pending enable)" || rows[0].Survival != "Enabled" {
+	if assignmentText(rows[0].Assignments["creative"]) != "Disabled (pending enable)" || assignmentText(rows[0].Assignments["survival"]) != "Enabled" {
 		t.Fatalf("assignment state=%+v", rows[0])
 	}
 }

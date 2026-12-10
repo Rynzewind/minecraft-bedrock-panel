@@ -1,7 +1,9 @@
 package main
 
 import (
+	"fmt"
 	"nethernet-multi-server/internal/accountstore"
+	"nethernet-multi-server/internal/config"
 	"nethernet-multi-server/internal/service"
 	"sort"
 	"strings"
@@ -14,15 +16,16 @@ type AccountRow struct {
 }
 type PlayerRow struct{ XUID, Gamertag, AccountID, AccountDisplay, Role, State, LastSeen string }
 type ViewState struct {
-	Connected                                   bool
-	StatusText                                  string
-	Accounts                                    []AccountRow
-	Players                                     []PlayerRow
-	ActiveCount, CreativeActive, SurvivalActive int
+	Connected         bool
+	StatusText        string
+	Accounts          []AccountRow
+	Players           []PlayerRow
+	ActiveCount       int
+	ActiveByWorldName map[string]int
 }
 
 func BuildViewState(s service.Status) ViewState {
-	state := ViewState{Connected: true, ActiveCount: len(s.Active)}
+	state := ViewState{Connected: true, ActiveByWorldName: map[string]int{}, ActiveCount: len(s.Active)}
 	accounts := append([]service.PublicAccount(nil), s.Accounts...)
 	sort.SliceStable(accounts, func(i, j int) bool {
 		if accounts[i].Order == accounts[j].Order {
@@ -41,14 +44,13 @@ func BuildViewState(s service.Status) ViewState {
 		assignedByAccount[player.AccountID] = player.ConsoleGamertag
 	}
 	for _, active := range s.Active {
-		server := shortServer(active.Server)
+		server := active.Server
+		state.ActiveByWorldName[server]++
+		if server == "" {
+			server = "Connecting"
+		}
 		activeByPlayer[active.ConsoleXUID] = server
 		activeByAccount[active.AccountID] = struct{ player, server string }{active.ConsoleGamertag, server}
-		if server == "Creative" {
-			state.CreativeActive++
-		} else if server == "Survival" {
-			state.SurvivalActive++
-		}
 	}
 	for _, a := range accounts {
 		row := AccountRow{Role: accountstore.EffectiveRole(a.Role), ID: a.ID, PersonLabel: a.PersonLabel, EmailLabel: a.EmailLabel, Gamertag: a.Gamertag, XUID: a.XUID, State: a.State, Order: a.Order}
@@ -119,18 +121,20 @@ func accountDisplay(a service.PublicAccount) string {
 	}
 	return strings.Join(parts, " / ")
 }
-func shortServer(s string) string {
-	v := strings.ToLower(s)
-	if strings.Contains(v, "creative") {
-		return "Creative"
+func (s ViewState) worldSummary(worlds []config.Server) string {
+	var parts []string
+	for _, w := range worlds {
+		count := "-"
+		if s.Connected {
+			count = fmt.Sprint(s.ActiveByWorldName[w.Name])
+		}
+		parts = append(parts, w.Name+": "+count)
 	}
-	if strings.Contains(v, "survival") {
-		return "Survival"
+	total := "-"
+	if s.Connected {
+		total = fmt.Sprint(s.ActiveCount)
 	}
-	if s == "" {
-		return "Connecting"
-	}
-	return s
+	return strings.Join(append(parts, "Active: "+total), "  |  ")
 }
 func itoa(v int) string {
 	if v == 0 {

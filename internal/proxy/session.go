@@ -69,7 +69,7 @@ func serveSession(parent context.Context, target Target, inbound *minecraft.Conn
 	defer cancel()
 	defer inbound.Close()
 	identity := inbound.IdentityData()
-	lease, err := leaser.Acquire(ctx, accounts.Player{XUID: identity.XUID, Gamertag: identity.DisplayName}, target.Name)
+	lease, err := leaser.Acquire(ctx, accounts.Player{XUID: identity.XUID, Gamertag: identity.DisplayName}, target.admissionKey())
 	if err != nil {
 		sessionLog.Warn("proxy account unavailable", "player", identity.DisplayName, "xuid", identity.XUID, "error", err)
 		message := "Unable to assign a proxy player account"

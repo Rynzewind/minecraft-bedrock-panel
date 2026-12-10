@@ -17,6 +17,7 @@ var ErrPoolExhausted = errors.New("no proxy player account is available")
 var ErrMappedAccountBusy = errors.New("player's assigned proxy account is currently in use")
 var ErrPlayerActive = errors.New("player is currently active")
 var ErrServerMaintenance = errors.New("server is completing automatic clean-up; please reconnect shortly")
+var ErrServerDisabled = errors.New("this world is disabled")
 var ErrRecentServerActivity = errors.New("a player connected recently; waiting for five empty minutes")
 var ErrAccountAssigned = errors.New("proxy account is assigned to another player")
 
@@ -30,6 +31,7 @@ type Lease struct {
 	Release     func()
 }
 type ActiveLease struct {
+	ServerID                                        string
 	ConsoleXUID, ConsoleGamertag, AccountID, Server string
 	Started                                         time.Time
 }
@@ -42,6 +44,8 @@ type ReassignmentImpact struct{ ConsoleXUID, OldAccountID, NewAccountID, OldGame
 
 type tokenFactory func(context.Context, accountstore.Account) (oauth2.TokenSource, error)
 type Manager struct {
+	serverNames        map[string]string
+	serverDisabled     func(string) bool
 	maintenanceServers map[string]bool
 	serverActivity     map[string]time.Time
 	mu                 sync.Mutex
@@ -88,12 +92,58 @@ func NewManager(store *accountstore.Store) (*Manager, error) {
 	}
 	return &Manager{store: store, snapshot: snap, activeByPlayer: map[string]ActiveLease{}, activeByAccount: map[string]string{}, tokens: func(_ context.Context, a accountstore.Account) (oauth2.TokenSource, error) { return TokenSource(a) }}, nil
 }
+func (m *Manager) SetServerDisabledChecker(check func(string) bool) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.serverDisabled = check
+}
+
+// SetServerNames registers immutable configured identities and their display labels.
+func (m *Manager) SetServerNames(names map[string]string) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.serverNames = make(map[string]string, len(names))
+	for id, name := range names {
+		m.serverNames[id] = name
+	}
+}
+
+func (m *Manager) leaseWorld(key string) (id, name string, err error) {
+	if len(m.serverNames) == 0 {
+		return key, key, nil
+	}
+	if name, ok := m.serverNames[key]; ok {
+		return key, name, nil
+	}
+	// Older callers use the display label. It is a usable alias only when unique.
+	for candidate, label := range m.serverNames {
+		if label != key {
+			continue
+		}
+		if id != "" {
+			return "", "", fmt.Errorf("ambiguous world name %q", key)
+		}
+		id = candidate
+	}
+	if id == "" {
+		return "", "", fmt.Errorf("unknown world %q", key)
+	}
+	return id, key, nil
+}
+
 func (m *Manager) Acquire(ctx context.Context, p Player, server string) (*Lease, error) {
 	if p.XUID == "" {
 		return nil, errors.New("authenticated console XUID is required")
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	server, label, err := m.leaseWorld(server)
+	if err != nil {
+		return nil, err
+	}
+	if m.serverDisabled != nil && m.serverDisabled(server) {
+		return nil, ErrServerDisabled
+	}
 	if m.maintenanceServers[server] {
 		return nil, ErrServerMaintenance
 	}
@@ -177,7 +227,7 @@ func (m *Manager) Acquire(ctx context.Context, p Player, server string) (*Lease,
 	if err := m.store.Save(m.snapshot); err != nil {
 		return nil, err
 	}
-	active := ActiveLease{ConsoleXUID: p.XUID, ConsoleGamertag: p.Gamertag, AccountID: chosen.ID, Server: server, Started: now}
+	active := ActiveLease{ConsoleXUID: p.XUID, ConsoleGamertag: p.Gamertag, AccountID: chosen.ID, Server: label, ServerID: server, Started: now}
 	m.activeByPlayer[p.XUID] = active
 	if m.serverActivity == nil {
 		m.serverActivity = map[string]time.Time{}
@@ -213,7 +263,7 @@ func (m *Manager) beginServerMaintenance(server string, idleBefore time.Time) (f
 		return nil, ErrServerMaintenance
 	}
 	for _, lease := range m.activeByPlayer {
-		if lease.Server == server {
+		if lease.ServerID == server {
 			return nil, ErrPlayerActive
 		}
 	}

@@ -17,6 +17,12 @@ func (f fakeUpdates) Check(context.Context) (serverupdate.Check, error) {
 func (f fakeUpdates) Start(context.Context, string) (serverupdate.Status, error) {
 	return serverupdate.Status{}, nil
 }
+func (f fakeUpdates) CheckAutomatic(ctx context.Context) (serverupdate.Check, error) {
+	return f.Check(ctx)
+}
+func (f fakeUpdates) StartAutomatic(ctx context.Context, version string, _ func() (func(), error)) (serverupdate.Status, error) {
+	return f.Start(ctx, version)
+}
 func (f fakeUpdates) Recover(context.Context, bool) (serverupdate.Status, error) {
 	return serverupdate.Status{}, nil
 }

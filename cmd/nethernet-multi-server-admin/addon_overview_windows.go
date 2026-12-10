@@ -5,15 +5,21 @@ import (
 	"github.com/lxn/walk"
 	. "github.com/lxn/walk/declarative"
 	"nethernet-multi-server/internal/addonupdates"
+	"nethernet-multi-server/internal/config"
 	"nethernet-multi-server/internal/contentpacks"
+	"reflect"
 	"sort"
 	"strings"
 )
 
-type addonOverviewRow struct{ UUID, Name, Type, Library, Creative, Survival, Status, Checked string }
+type addonOverviewRow struct {
+	UUID, Name, Type, Library, Status, Checked string
+	Versions                                   map[string]string
+}
 type addonOverviewModel struct {
 	walk.TableModelBase
-	rows []addonOverviewRow
+	rows   []addonOverviewRow
+	worlds []config.Server
 }
 
 func (m *addonOverviewModel) RowCount() int { return len(m.rows) }
@@ -29,14 +35,14 @@ func (m *addonOverviewModel) Value(r, c int) any {
 		return v.Type
 	case 2:
 		return v.Library
-	case 3:
-		return v.Creative
-	case 4:
-		return v.Survival
-	case 5:
+	case 3 + len(m.worlds):
 		return v.Status
-	case 6:
+	case 4 + len(m.worlds):
 		return v.Checked
+	default:
+		if id := worldIDAt(m.worlds, c-3); id != "" {
+			return v.Versions[id]
+		}
 	}
 	return ""
 }
@@ -51,6 +57,7 @@ func addonStatusColor(status string) walk.Color {
 	}
 }
 func (p *updatesPage) addonsTab() TabPage {
+	p.addonModel.worlds = p.a.cfg.Servers
 	return TabPage{Title: "Add-ons", Layout: VBox{}, Children: []Widget{
 		Composite{Layout: HBox{MarginsZero: true}, Children: []Widget{TextLabel{Text: "Installed add-ons", StretchFactor: 1}, PushButton{AssignTo: &p.quickUpdate, Text: "Update selected...", ToolTipText: "Download, verify and stage the selected red add-on", OnClicked: p.quickUpdateSelected}, PushButton{AssignTo: &p.quickUpdateAll, Text: "Update all verified...", ToolTipText: "Download, verify and stage every red add-on with a confirmed source", OnClicked: p.quickUpdateAllVerified}, PushButton{Text: "Check selected", OnClicked: p.checkAddon}, PushButton{Text: "Check all linked", OnClicked: p.checkAllAddons}, PushButton{Text: "Refresh", OnClicked: p.loadSources}, PushButton{AssignTo: &p.settingsCog, Text: "⚙ Settings", ToolTipText: "API key, source links, manual reviews and staging", OnClicked: p.openAddonSettings}}},
 		Composite{Layout: HBox{MarginsZero: true}, Children: []Widget{
@@ -60,7 +67,7 @@ func (p *updatesPage) addonsTab() TabPage {
 			PushButton{AssignTo: &p.addonGroupButtons[3], Text: "Custom / protected (0)", OnClicked: func() { p.toggleAddonGroup(3) }},
 		}},
 		TextLabel{Text: "Green: up to date • Red: outdated • Amber: unknown. Custom / protected packs require manual review. Use the group buttons to expand or collapse results. Checks verify source manifests without installing anything. Last-check evidence expires after 24 hours."},
-		TableView{AssignTo: &p.addonTable, Model: &p.addonModel, StretchFactor: 1, MinSize: Size{Height: 160}, AlternatingRowBG: true, LastColumnStretched: true, Columns: []TableViewColumn{{Title: "Add-on", Width: 290}, {Title: "Type", Width: 80}, {Title: "Library", Width: 90}, {Title: "Creative", Width: 140}, {Title: "Survival", Width: 140}, {Title: "Update status", Width: 120}, {Title: "Last checked", Width: 150}}},
+		TableView{AssignTo: &p.addonTable, Model: &p.addonModel, StretchFactor: 1, MinSize: Size{Height: 160}, AlternatingRowBG: true, LastColumnStretched: true, Columns: worldColumns([]TableViewColumn{{Title: "Add-on", Width: 290}, {Title: "Type", Width: 80}, {Title: "Library", Width: 90}}, p.a.cfg.Servers, 140, TableViewColumn{Title: "Update status", Width: 120}, TableViewColumn{Title: "Last checked", Width: 150})},
 		TextEdit{AssignTo: &p.addonLog, ReadOnly: true, MinSize: Size{Height: 55}, MaxSize: Size{Height: 85}, Text: "Select a pack to check its source. Configure sources and manual reviews using the cogwheel."},
 	}}
 }
@@ -81,7 +88,8 @@ func (p *updatesPage) renderAddonOverview(selected string) {
 		}
 		states := []addonupdates.VersionState{}
 		values := map[string]string{}
-		for _, id := range []string{"creative", "survival"} {
+		for _, world := range p.a.cfg.Servers {
+			id := world.EffectiveID()
 			s := pack.Servers[id]
 			states = append(states, addonupdates.VersionState{Enabled: s.Enabled, Known: s.VersionKnown, Version: s.Version})
 			text := "Disabled"
@@ -100,7 +108,7 @@ func (p *updatesPage) renderAddonOverview(selected string) {
 		if !source.LastChecked.IsZero() {
 			checked = source.LastChecked.Local().Format("02 Jan 2006 15:04")
 		}
-		rows = append(rows, addonOverviewRow{pack.UUID, pack.Name, string(pack.Type), versionText(pack.Version), values["creative"], values["survival"], addonupdates.OverviewStatus(pack.Version, states, source), checked})
+		rows = append(rows, addonOverviewRow{UUID: pack.UUID, Name: pack.Name, Type: string(pack.Type), Library: versionText(pack.Version), Versions: values, Status: addonupdates.OverviewStatus(pack.Version, states, source), Checked: checked})
 	}
 	sortAddonOverviewRows(rows)
 	p.addonAllRows = rows
@@ -209,8 +217,7 @@ func (p *updatesPage) openAddonSettings() {
 	p.keyInfo = nil
 	p.channel = nil
 	p.releases = nil
-	p.creativeTarget = nil
-	p.survivalTarget = nil
+	p.targetWorlds = nil
 	p.pack = nil
 	p.source = nil
 	p.sourceInfo = nil
@@ -241,7 +248,7 @@ func (m *addonOverviewModel) set(rows []addonOverviewRow) {
 		return
 	}
 	for i, r := range rows {
-		if r != m.rows[i] {
+		if !reflect.DeepEqual(r, m.rows[i]) {
 			m.rows[i] = r
 			m.PublishRowChanged(i)
 		}

@@ -185,10 +185,16 @@ func (c *Controller) handleOnline(ctx context.Context, method string, raw json.R
 		return nil, fmt.Errorf("select an existing resolved player")
 	case "online.players.grant_account":
 		for _, account := range c.manager.Snapshot().Accounts {
-			if account.ID != p.AccountID { continue }
-			if account.XUID == "" || account.Gamertag == "" { return nil, fmt.Errorf("authenticate this account before granting Online access") }
+			if account.ID != p.AccountID {
+				continue
+			}
+			if account.XUID == "" || account.Gamertag == "" {
+				return nil, fmt.Errorf("authenticate this account before granting Online access")
+			}
 			player := online.Player{XUID: account.XUID, Gamertag: account.Gamertag, Permissions: map[string]bool{}}
-			for _, id := range p.Servers { player.Permissions[id] = true }
+			for _, id := range p.Servers {
+				player.Permissions[id] = true
+			}
 			return nil, c.online.GrantResolved(player)
 		}
 		return nil, fmt.Errorf("selected account was not found")

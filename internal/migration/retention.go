@@ -16,9 +16,10 @@ import (
 )
 
 type BackupMetadata struct {
-	Kind  string `json:"kind"`
-	Owner string `json:"owner"`
-	JobID string `json:"job_id"`
+	OmittedWorlds []string `json:"omitted_worlds,omitempty"`
+	Kind          string   `json:"kind"`
+	Owner         string   `json:"owner"`
+	JobID         string   `json:"job_id"`
 }
 type retentionRecord struct {
 	Path   string `json:"path"`

@@ -15,7 +15,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
-	"sync/atomic"
+
 	"time"
 
 	"golang.org/x/oauth2"
@@ -48,7 +48,8 @@ type onlineRuntimeHost struct {
 	report            onlineguard.Report
 	blockers          map[string]string
 	protected         map[string]bool
-	lifecycle         atomic.Uint64
+	lifecycleMu       sync.Mutex
+	lifecycles        map[string]uint64
 }
 
 // startOnlineRuntime is called only after normal LAN startup and installation
@@ -146,7 +147,7 @@ func (h *onlineRuntimeHost) server(id string) (config.Server, bool) {
 	return config.Server{}, false
 }
 func onlineRuntimeAuthorized(manager *online.Manager, id, xuid string, live supervisor.Status) bool {
-	if manager == nil || live.ID != id || !live.Ready || (live.State != supervisor.Running && live.State != supervisor.ExternallyRunning) {
+	if manager == nil || live.ID != id || live.Disabled || !live.Ready || (live.State != supervisor.Running && live.State != supervisor.ExternallyRunning) {
 		return false
 	}
 	settings := manager.Settings()
@@ -166,7 +167,7 @@ func (h *onlineRuntimeHost) authorize(id, xuid string) bool {
 		return false
 	}
 	addresses, err := currentOnlineAddresses()
-	if err != nil || !onlineAdmissionProtection(h.cfg, evidence, inspectionFailed, addresses) {
+	if err != nil || !onlineAdmissionProtection(h.activeConfig(), evidence, inspectionFailed, addresses) {
 		return false
 	}
 	server, ok := h.server(id)
@@ -240,7 +241,7 @@ func currentOnlineAddresses() ([]string, error) {
 func onlineProtectionPlan(cfg config.Config, addresses []string) (onlineguard.Plan, error) {
 	var backends []onlineguard.Backend
 	for _, s := range cfg.Servers {
-		if s.Process != nil {
+		if s.Process != nil && !s.Disabled {
 			backends = append(backends, onlineguard.Backend{ServerID: s.ID, Program: s.Process.Executable, Target: s.Backend})
 		}
 	}
@@ -271,8 +272,8 @@ func (h *onlineRuntimeHost) loop() {
 	}
 }
 func (h *onlineRuntimeHost) anyEnabled() bool {
-	for _, s := range h.online.Settings().Servers {
-		if s.Enabled {
+	for id, s := range h.online.Settings().Servers {
+		if s.Enabled && (h.supervisor == nil || !h.supervisor.Status(id).Disabled) {
 			return true
 		}
 	}
@@ -315,7 +316,7 @@ func (h *onlineRuntimeHost) reconcile() {
 	planOK := false
 	if h.anyEnabled() {
 		if addresses, err := currentOnlineAddresses(); err == nil {
-			if built, err := onlineProtectionPlan(h.cfg, addresses); err == nil {
+			if built, err := onlineProtectionPlan(h.activeConfig(), addresses); err == nil {
 				plan = built
 				report = onlineguard.Evaluate(plan, evidence)
 				planOK = report.SnapshotMatches && !inspectionFailed
@@ -334,9 +335,9 @@ func (h *onlineRuntimeHost) reconcile() {
 		live := h.supervisor.Status(server.ID)
 		account := accountsByID[s.AccountID]
 		auth := onlineBackendAuthenticated(server)
-		protection := planOK && auth
+		protection := planOK && auth && !live.Disabled
 		protected[server.ID] = protection
-		if s.Enabled {
+		if s.Enabled && !live.Disabled {
 			switch {
 			case !auth:
 				blockers[server.ID] = "BDS must explicitly retain online-mode=true; Online is blocked."
@@ -346,9 +347,9 @@ func (h *onlineRuntimeHost) reconcile() {
 				blockers[server.ID] = "Effective host-only BDS protection is missing, stale or differs from current host addresses; Online is blocked. No firewall changes were made."
 			}
 		}
-		d := onlineruntime.Desired{ServerID: server.ID, AccountID: s.AccountID, Host: settings.PublicHost, World: s.WorldName, Port: s.ExternalPort, Enabled: s.Enabled, AllowUnknownFriendsRoute: settings.AllowUnknownFriendsRoute, Ready: live.Ready && (live.State == supervisor.Running || live.State == supervisor.ExternallyRunning), AccountHealthy: account.ID != "" && accountstore.EffectiveRole(account.Role) == accountstore.RoleBroadcaster && account.Healthy, ProtectionVerified: protection}
-		d.Lifecycle = h.lifecycle.Load()
-		revision, _ := json.Marshal([]any{d.AccountID, d.Host, d.World, d.Port, d.AllowUnknownFriendsRoute, plan.ID})
+		d := onlineruntime.Desired{ServerID: server.ID, AccountID: s.AccountID, Host: settings.PublicHost, World: s.WorldName, Port: s.ExternalPort, Enabled: s.Enabled && !live.Disabled, AllowUnknownFriendsRoute: settings.AllowUnknownFriendsRoute, Ready: !live.Disabled && live.Ready && (live.State == supervisor.Running || live.State == supervisor.ExternallyRunning), AccountHealthy: account.ID != "" && accountstore.EffectiveRole(account.Role) == accountstore.RoleBroadcaster && account.Healthy, ProtectionVerified: protection}
+		d.Lifecycle = h.worldLifecycle(server.ID)
+		revision, _ := json.Marshal([]any{d.AccountID, d.Host, d.World, d.Port, d.AllowUnknownFriendsRoute})
 		sum := sha256.Sum256(revision)
 		d.Revision = hex.EncodeToString(sum[:])
 		desired = append(desired, d)
@@ -359,12 +360,25 @@ func (h *onlineRuntimeHost) reconcile() {
 	h.coordinator.Reconcile(h.ctx, desired)
 }
 func (h *onlineRuntimeHost) backendStopping(id string) {
-	h.coordinator.BackendStopping(id, h.lifecycle.Add(1))
+	h.lifecycleMu.Lock()
+	if h.lifecycles == nil {
+		h.lifecycles = map[string]uint64{}
+	}
+	h.lifecycles[id]++
+	generation := h.lifecycles[id]
+	h.lifecycleMu.Unlock()
+	h.coordinator.BackendStopping(id, generation)
 }
 func (h *onlineRuntimeHost) status(rows []online.Status) []online.Status {
 	live := map[string]onlineruntime.State{}
 	for _, s := range h.coordinator.Snapshot() {
 		live[s.ServerID] = s
+	}
+	disabled := map[string]bool{}
+	if h.supervisor != nil {
+		for _, row := range rows {
+			disabled[row.ServerID] = h.supervisor.Status(row.ServerID).Disabled
+		}
 	}
 	h.mu.RLock()
 	defer h.mu.RUnlock()
@@ -372,6 +386,11 @@ func (h *onlineRuntimeHost) status(rows []online.Status) []online.Status {
 	for i := range rows {
 		rows[i].RemoteVerified = false
 		rows[i].Broadcasting = false
+		if disabled[rows[i].ServerID] {
+			rows[i].State = "disabled"
+			rows[i].Message = "World is disabled; its saved files and settings are retained."
+			continue
+		}
 		rows[i].Routing = "Existing LAN discovery remains local. Friends-route locality is unknown and uses the authenticated gateway; physical LAN-first routing is not verified."
 		if s, ok := live[rows[i].ServerID]; ok {
 			rows[i].State = s.Status
@@ -396,3 +415,15 @@ func (h *onlineRuntimeHost) diagnostics() any {
 	}{h.plan, h.report, h.evidence, h.inspectionFailed, false}
 }
 func (h *onlineRuntimeHost) close() error { h.cancel(); return h.coordinator.Close() }
+
+func (h *onlineRuntimeHost) activeConfig() config.Config {
+	if h.supervisor == nil {
+		return h.cfg
+	}
+	return runtimeWorldConfig(h.cfg, h.supervisor.Status)
+}
+func (h *onlineRuntimeHost) worldLifecycle(id string) uint64 {
+	h.lifecycleMu.Lock()
+	defer h.lifecycleMu.Unlock()
+	return h.lifecycles[id]
+}

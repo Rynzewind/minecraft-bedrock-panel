@@ -31,17 +31,23 @@ func parseNetstatUDPPID(output, backend string) int {
 	return 0
 }
 func (m *Manager) DetectExternal(servers []config.Server) {
-	processes, processErr := runningProcessPaths()
+	processes, _ := runningProcessPaths()
 	b, netstatErr := exec.Command("netstat.exe", "-ano", "-p", "udp").Output()
+	if netstatErr != nil {
+		b = nil
+	}
+	m.observeDetectedProcesses(servers, processes, string(b))
+}
+func (m *Manager) observeDetectedProcesses(servers []config.Server, processes map[string]int, netstat string) {
 	for _, s := range servers {
 		pid := 0
-		if processErr == nil && s.Process != nil {
+		if s.Process != nil {
 			pid = configuredProcessPID(processes, s.Process.Executable)
 		}
-		if pid == 0 && netstatErr == nil {
-			pid = parseNetstatUDPPID(string(b), s.Backend)
+		if pid == 0 && netstat != "" {
+			pid = parseNetstatUDPPID(netstat, s.Backend)
 		}
-		_ = m.observeExternal(s.ID, pid)
+		_ = m.observeExternal(s.EffectiveID(), pid)
 	}
 }
 

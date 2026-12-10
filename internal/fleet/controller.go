@@ -69,7 +69,7 @@ func (e *Engine) start(ctx context.Context, notify func(string), recoverOnly boo
 	}
 	var failures []error
 	for _, s := range states {
-		if recoverOnly && s.State != supervisor.Failed {
+		if s.Disabled || recoverOnly && s.State != supervisor.Failed {
 			continue
 		}
 		if err := ctx.Err(); err != nil {

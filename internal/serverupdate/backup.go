@@ -15,9 +15,21 @@ type backupFile struct {
 	SHA256 string `json:"sha256"`
 }
 
+const scopeFile = "update-scope.json"
+
+type backupScope struct {
+	SkippedDisabled []string `json:"skipped_disabled"`
+}
+
 func backupInventory(root string) ([]backupFile, error) {
 	var out []backupFile
-	for _, name := range []string{"servers", "config.json"} {
+	names := []string{"servers", "config.json"}
+	if _, e := os.Lstat(filepath.Join(root, scopeFile)); e == nil {
+		names = append(names, scopeFile)
+	} else if !os.IsNotExist(e) {
+		return nil, e
+	}
+	for _, name := range names {
 		src := filepath.Join(root, name)
 		e := filepath.WalkDir(src, func(p string, d fs.DirEntry, e error) error {
 			if e != nil {

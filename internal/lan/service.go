@@ -31,6 +31,8 @@ type Service struct {
 	clients        map[uint64]net.Addr
 	clientsMu      sync.RWMutex
 	reliable       *reliableState
+	availabilityMu sync.RWMutex
+	available      func(uint64) bool
 }
 
 func New(conn net.PacketConn, advertisements []Advertisement, logger *slog.Logger) *Service {
@@ -90,7 +92,7 @@ func (s *Service) handleDatagram(datagram []byte, addr net.Addr) error {
 		s.endpointsMu.RLock()
 		known := s.endpoints[message.RecipientID] != nil
 		s.endpointsMu.RUnlock()
-		if !known || senderID == 0 {
+		if !known || senderID == 0 || !s.Available(message.RecipientID) {
 			return fmt.Errorf("unknown acknowledged signalling recipient")
 		}
 		if err := s.reliable.register(senderID, message.RecipientID); err != nil {
@@ -131,6 +133,9 @@ func (s *Service) handleDatagram(datagram []byte, addr net.Addr) error {
 		return nil
 	}
 	for _, advertisement := range s.advertisements {
+		if !s.Available(advertisement.NetworkID) {
+			continue
+		}
 		applicationData, err := advertisement.ServerData.MarshalBinary()
 		if err != nil {
 			return fmt.Errorf("marshal advertisement %q: %w", advertisement.Name, err)
@@ -144,4 +149,17 @@ func (s *Service) handleDatagram(datagram []byte, addr net.Addr) error {
 		s.log.Info("advertisement sent", "to", addr.String(), "server", advertisement.Name, "backend", advertisement.Backend, "network_id", advertisement.NetworkID, "bytes", n)
 	}
 	return nil
+}
+
+// SetAvailability gates discovery and admission without removing saved worlds.
+func (s *Service) SetAvailability(available func(uint64) bool) {
+	s.availabilityMu.Lock()
+	s.available = available
+	s.availabilityMu.Unlock()
+}
+func (s *Service) Available(id uint64) bool {
+	s.availabilityMu.RLock()
+	available := s.available
+	s.availabilityMu.RUnlock()
+	return available == nil || available(id)
 }

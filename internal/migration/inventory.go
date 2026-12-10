@@ -47,7 +47,7 @@ func BuildInventory(root, output string) ([]FileEntry, error) {
 func inventoryForSizing(root, output string) ([]FileEntry, error) {
 	return buildInventory(root, output, false)
 }
-func buildInventory(root, output string, hashContents bool) ([]FileEntry, error) {
+func buildInventory(root, output string, hashContents bool, scopes ...snapshotScope) ([]FileEntry, error) {
 	root, err := filepath.Abs(root)
 	if err != nil {
 		return nil, err
@@ -69,6 +69,10 @@ func buildInventory(root, output string, hashContents bool) ([]FileEntry, error)
 	if err != nil {
 		return nil, err
 	}
+	var scope snapshotScope
+	if len(scopes) > 0 {
+		scope = scopes[0]
+	}
 	roots := []string{"MultiServer/config.json", "MultiServer/identities", "MultiServer/content-staging", "MultiServer/server-settings", "MultiServer/player-permissions", "MultiServer/installer", "Addons"}
 	for _, name := range []string{"NetherNetMultiServer.exe", "NetherNetMultiServerAdmin.exe", "NetherNetMultiServerControl.exe"} {
 		roots = append(roots, "MultiServer/"+name)
@@ -77,6 +81,9 @@ func buildInventory(root, output string, hashContents bool) ([]FileEntry, error)
 		roots = append(roots, name)
 	}
 	for _, s := range cfg.Servers {
+		if scope.ids[s.EffectiveID()] {
+			continue
+		}
 		if s.Process == nil || !inside(root, s.Process.WorkingDirectory) || strings.EqualFold(root, s.Process.WorkingDirectory) {
 			return nil, errors.New("all server folders must be managed subfolders of the installation root")
 		}
@@ -105,7 +112,7 @@ func buildInventory(root, output string, hashContents bool) ([]FileEntry, error)
 				return e
 			}
 			rel = filepath.ToSlash(rel)
-			if excluded(rel) {
+			if excluded(rel) || scope.paths[strings.ToLower(rel)] {
 				if d.IsDir() {
 					return filepath.SkipDir
 				}
@@ -151,6 +158,9 @@ func buildInventory(root, output string, hashContents bool) ([]FileEntry, error)
 	}
 	required := []string{"MultiServer/config.json", "MultiServer/NetherNetMultiServer.exe", "MultiServer/NetherNetMultiServerAdmin.exe", "MultiServer/NetherNetMultiServerControl.exe"}
 	for _, s := range cfg.Servers {
+		if scope.ids[s.EffectiveID()] {
+			continue
+		}
 		r, _ := filepath.Rel(root, s.Process.Executable)
 		required = append(required, filepath.ToSlash(r))
 		required = append(required, "MultiServer/identities/"+s.NetworkID+".pem")

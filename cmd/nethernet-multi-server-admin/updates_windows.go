@@ -32,7 +32,7 @@ type updatesPage struct {
 	apiKey, projectID, notes        *walk.LineEdit
 	keyInfo                         *walk.TextLabel
 	channel, releases               *walk.ComboBox
-	creativeTarget, survivalTarget  *walk.CheckBox
+	targetWorlds                    worldChecks
 	addonLog                        *walk.TextEdit
 	records                         map[string]addonupdates.Source
 	addonFiles                      []addonupdates.ReleaseFile

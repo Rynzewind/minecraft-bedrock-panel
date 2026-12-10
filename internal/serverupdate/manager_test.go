@@ -67,7 +67,7 @@ func TestUpdatePreservesWorldsSettingsAndCustomPacks(t *testing.T) {
 	m, s, dir := fixture(t)
 	r, _ := parseRelease("https://www.minecraft.net/bedrockdedicatedserver/bin-win/bedrock-server-1.26.70.6.zip")
 	data := archive(t, map[string]string{"bedrock_server.exe": "MZnew", "server.properties": "bad", "behavior_packs/custom/manifest.json": "bad", "behavior_packs/vanilla/manifest.json": "stock"})
-	if e := m.apply(context.Background(), r, data); e != nil {
+	if e := m.applyUpdate(context.Background(), r, data, false); e != nil {
 		t.Fatal(e)
 	}
 	for n, want := range map[string]string{"worlds/world/level.dat": "world", "server.properties": "custom settings", "behavior_packs/custom/manifest.json": "custom pack", "bedrock_server.exe": "MZnew"} {
@@ -83,6 +83,130 @@ func TestUpdatePreservesWorldsSettingsAndCustomPacks(t *testing.T) {
 		t.Fatal("missing backup")
 	}
 }
+
+func TestNativeUpdateScopesInstallationBackupAndRecovery(t *testing.T) {
+	for _, automatic := range []bool{true, false} {
+		t.Run(fmt.Sprintf("automatic-%t", automatic), func(t *testing.T) {
+			m, s, creative := fixture(t)
+			var cfg config.Config
+			readConfig := func() {
+				t.Helper()
+				data, err := os.ReadFile(m.path)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if err = json.Unmarshal(data, &cfg); err != nil {
+					t.Fatal(err)
+				}
+			}
+			readConfig()
+			testDir := filepath.Join(m.root, "Test")
+			if err := os.MkdirAll(testDir, 0700); err != nil {
+				t.Fatal(err)
+			}
+			testEngine := filepath.Join(testDir, "bedrock_server.exe")
+			if err := os.WriteFile(testEngine, []byte("MZtest"), 0600); err != nil {
+				t.Fatal(err)
+			}
+			version := "1.26.51"
+			if automatic {
+				version = "1.26.99"
+			}
+			cfg.Servers = append(cfg.Servers, config.Server{ID: "test", Disabled: true, Version: version, Process: &config.Process{WorkingDirectory: testDir, Executable: testEngine}})
+			b, err := json.Marshal(cfg)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err = os.WriteFile(m.path, b, 0600); err != nil {
+				t.Fatal(err)
+			}
+			s.states = append(s.states, supervisor.Status{ID: "test", Disabled: true, State: supervisor.Stopped})
+			r, _ := parseRelease("https://www.minecraft.net/bedrockdedicatedserver/bin-win/bedrock-server-1.26.70.6.zip")
+			if err = m.applyUpdate(context.Background(), r, archive(t, map[string]string{"bedrock_server.exe": "MZnew"}), automatic); err != nil {
+				t.Fatal(err)
+			}
+			assertContents := func(path, want string) {
+				t.Helper()
+				b, e := os.ReadFile(path)
+				if e != nil || string(b) != want {
+					t.Fatalf("%s: %q, %v", path, b, e)
+				}
+			}
+			assertContents(filepath.Join(creative, "bedrock_server.exe"), "MZnew")
+			readConfig()
+			if !cfg.Servers[1].Disabled || cfg.Servers[0].Version != r.Version || s.stops != 1 || s.starts != 1 {
+				t.Fatal("unexpected post-update state", cfg.Servers)
+			}
+			testBackup := filepath.Join(m.Status().Backup, "servers", "test", "bedrock_server.exe")
+			if automatic {
+				assertContents(testEngine, "MZtest")
+				if cfg.Servers[1].Version != version {
+					t.Fatal("disabled software metadata changed")
+				}
+				if _, err = os.Stat(testBackup); !os.IsNotExist(err) {
+					t.Fatal("automatic update backed up disabled world")
+				}
+			} else {
+				assertContents(testEngine, "MZnew")
+				assertContents(testBackup, "MZtest")
+			}
+			if err = os.WriteFile(testEngine, []byte("MZlater"), 0600); err != nil {
+				t.Fatal(err)
+			}
+			s.states[0].State = supervisor.Stopped
+			if automatic{s.states[1].State=supervisor.ExternallyRunning}
+			m.status.Recovery = true
+			if err = m.save(); err != nil {
+				t.Fatal(err)
+			}
+			reopened := New(m.root, m.path, s)
+			if _, err = reopened.Recover(context.Background(), true); err != nil {
+				t.Fatal(err)
+			}
+			assertContents(filepath.Join(creative, "bedrock_server.exe"), "MZold")
+			if automatic {
+				assertContents(testEngine, "MZlater")
+			} else {
+				assertContents(testEngine, "MZtest")
+			}
+		})
+	}
+}
+
+func TestAutomaticUpdateIgnoresDisabledLegacyWorldWithoutProcess(t *testing.T) {
+	m, _, _ := fixture(t)
+	b, err := os.ReadFile(m.path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cfg config.Config
+	if err = json.Unmarshal(b, &cfg); err != nil {
+		t.Fatal(err)
+	}
+	cfg.Servers = append(cfg.Servers, config.Server{Name: "LanOnly", Disabled: true})
+	b, err = json.Marshal(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = os.WriteFile(m.path, b, 0600); err != nil {
+		t.Fatal(err)
+	}
+	r, _ := parseRelease("https://www.minecraft.net/bedrockdedicatedserver/bin-win/bedrock-server-1.26.70.6.zip")
+	if err = m.applyUpdate(context.Background(), r, archive(t, map[string]string{"bedrock_server.exe": "MZnew"}), true); err != nil {
+		t.Fatal(err)
+	}
+	scope, err := os.ReadFile(filepath.Join(m.Status().Backup, scopeFile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var backedUp backupScope
+	if err = json.Unmarshal(scope, &backedUp); err != nil {
+		t.Fatal(err)
+	}
+	if len(backedUp.SkippedDisabled) != 1 || backedUp.SkippedDisabled[0] != "LanOnly" {
+		t.Fatalf("lost legacy server identity: %s", scope)
+	}
+}
 func TestPlayersAndFutureProtocolRefusedBeforeStop(t *testing.T) {
 	for _, players := range []bool{true, false} {
 		m, s, _ := fixture(t)
@@ -91,7 +215,7 @@ func TestPlayersAndFutureProtocolRefusedBeforeStop(t *testing.T) {
 			r, _ = parseRelease("https://www.minecraft.net/bedrockdedicatedserver/bin-win/bedrock-server-1.26.70.6.zip")
 			s.states[0].Players = 1
 		}
-		if e := m.apply(context.Background(), r, nil); e == nil {
+		if e := m.applyUpdate(context.Background(), r, nil, false); e == nil {
 			t.Fatal("expected refusal")
 		}
 		if s.stops != 0 {
@@ -118,6 +242,17 @@ func TestRecoveryRejectsUnverifiedBackup(t *testing.T) {
 	if _, e := m.Recover(context.Background(), true); e == nil {
 		t.Fatal("incomplete backup restored")
 	}
+}
+
+func TestNativeRecoveryRejectsUnexpectedRunningWorld(t *testing.T){
+ m,s,dir:=fixture(t)
+ r,_:=parseRelease("https://www.minecraft.net/bedrockdedicatedserver/bin-win/bedrock-server-1.26.70.6.zip")
+ if err:=m.applyUpdate(context.Background(),r,archive(t,map[string]string{"bedrock_server.exe":"MZnew"}),false);err!=nil{t.Fatal(err)}
+ m.status.Recovery=true
+ s.states[0].State=supervisor.Stopped
+ s.states=append(s.states,supervisor.Status{ID:"new-world",State:supervisor.Running})
+ if _,err:=m.Recover(context.Background(),true);err==nil{t.Fatal("recovery ignored new running world")}
+ if b,err:=os.ReadFile(filepath.Join(dir,"bedrock_server.exe"));err!=nil||string(b)!="MZnew"{t.Fatal("recovery modified software",err)}
 }
 func TestNewNonVanillaPackCopiesAllFiles(t *testing.T) {
 	m, _, dir := fixture(t)
@@ -149,7 +284,7 @@ func TestRefuseDowngradeAndExactVersionParsing(t *testing.T) {
 	b, _ = json.Marshal(cfg)
 	os.WriteFile(m.path, b, 0600)
 	r, _ := parseRelease("https://www.minecraft.net/bedrockdedicatedserver/bin-win/bedrock-server-1.26.70.6.zip")
-	if e := m.apply(context.Background(), r, nil); e == nil {
+	if e := m.applyUpdate(context.Background(), r, nil, false); e == nil {
 		t.Fatal("downgrade accepted")
 	}
 	if s.stops != 0 {
@@ -159,7 +294,7 @@ func TestRefuseDowngradeAndExactVersionParsing(t *testing.T) {
 func TestBackupTamperBlocksRecovery(t *testing.T) {
 	m, s, _ := fixture(t)
 	r, _ := parseRelease("https://www.minecraft.net/bedrockdedicatedserver/bin-win/bedrock-server-1.26.70.6.zip")
-	if e := m.apply(context.Background(), r, archive(t, map[string]string{"bedrock_server.exe": "MZnew"})); e != nil {
+	if e := m.applyUpdate(context.Background(), r, archive(t, map[string]string{"bedrock_server.exe": "MZnew"}), false); e != nil {
 		t.Fatal(e)
 	}
 	backup := m.Status().Backup
@@ -174,7 +309,7 @@ func TestFailedNewEngineNeedsExplicitRecovery(t *testing.T) {
 	m, s, dir := fixture(t)
 	s.failStart = true
 	r, _ := parseRelease("https://www.minecraft.net/bedrockdedicatedserver/bin-win/bedrock-server-1.26.70.6.zip")
-	if e := m.apply(context.Background(), r, archive(t, map[string]string{"bedrock_server.exe": "MZnew"})); e == nil {
+	if e := m.applyUpdate(context.Background(), r, archive(t, map[string]string{"bedrock_server.exe": "MZnew"}), false); e == nil {
 		t.Fatal("startup failure ignored")
 	}
 	if !m.Status().Recovery || !m.Status().Opened {

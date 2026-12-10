@@ -47,8 +47,7 @@ func (m *Manager) validateUpdate(in Import, selected string, targets []string, e
 	for _, p := range m.state.Packs {
 		existing[p.UUID] = p
 	}
-	old, ok := existing[selected]
-	if !ok {
+	if _, ok := existing[selected]; !ok {
 		return fmt.Errorf("select an installed pack")
 	}
 	for _, p := range in.Packs {
@@ -61,8 +60,8 @@ func (m *Manager) validateUpdate(in Import, selected string, targets []string, e
 		}
 	}
 	p, ok := incoming[selected]
-	if !ok || !versionGreater(p.Version, old.Version) {
-		return fmt.Errorf("archive must contain a newer version of the selected UUID")
+	if !ok {
+		return fmt.Errorf("archive must contain the selected UUID")
 	}
 	// Only packs connected by explicit UUID dependencies belong to this review.
 	connected := map[string]bool{selected: true}
@@ -91,6 +90,11 @@ func (m *Manager) validateUpdate(in Import, selected string, targets []string, e
 		seen[id] = true
 		if !m.state.Enabled[id][selected] {
 			return fmt.Errorf("selected pack is disabled on %s; enable it separately before updating this target", id)
+		}
+		// A world may remain pinned to an older version while others have
+		// already updated the shared library. Verify progress on each target.
+		if from, known := m.state.EnabledVersions[id][selected]; !known || !versionGreater(p.Version, from) {
+			return fmt.Errorf("archive must be newer than the selected pack on %s", id)
 		}
 		if _, ok := m.servers[id]; !ok {
 			return fmt.Errorf("unknown server")

@@ -11,6 +11,8 @@ func serverProgressText(method string, s supervisor.Status, elapsed time.Duratio
 	stage := "Waiting for server command"
 	if method == "packs.apply" {
 		stage = "Applying addon changes and creating backups"
+	} else if method == "server.set_enabled" {
+		stage = "Changing world availability"
 	} else if method == "settings.save" {
 		stage = "Saving server settings"
 	} else {

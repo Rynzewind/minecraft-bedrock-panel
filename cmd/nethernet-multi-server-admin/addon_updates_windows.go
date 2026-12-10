@@ -31,7 +31,7 @@ func (p *updatesPage) addonSettingsTab() TabPage {
 		Label{Text: "Manual review notes (does not prove the installed version is current):"}, LineEdit{AssignTo: &p.notes},
 		Composite{Layout: HBox{MarginsZero: true}, Children: []Widget{PushButton{Text: "Record manual check", OnClicked: p.manualChecked}, PushButton{Text: "Check selected source", OnClicked: p.checkAddon}, PushButton{Text: "Check all linked sources", OnClicked: p.checkAllAddons}}},
 		ComboBox{AssignTo: &p.releases, Model: []string{"Check a CurseForge source to list releases"}, CurrentIndex: 0},
-		Composite{Layout: HBox{MarginsZero: true}, Children: []Widget{Label{Text: "Stage for:"}, CheckBox{AssignTo: &p.creativeTarget, Text: "Creative"}, CheckBox{AssignTo: &p.survivalTarget, Text: "Survival"}, HSpacer{}}},
+		Label{Text: "Stage for these worlds"}, p.targetWorlds.controls(p.a.cfg.Servers),
 		Composite{Layout: HBox{MarginsZero: true}, Children: []Widget{PushButton{Text: "Review local archive...", OnClicked: p.localAddon}, PushButton{Text: "Download selected release / review...", OnClicked: p.downloadAddon}}},
 		TextEdit{AssignTo: &p.settingsLog, ReadOnly: true, MinSize: Size{Height: 120}, Text: "No update has been staged. API access can be added later; local archive review works without a key."}, VSpacer{},
 	}}
@@ -192,8 +192,8 @@ func (p *updatesPage) selectPack() {
 	p.releases.SetCurrentIndex(0)
 	item := p.packs[p.pack.CurrentIndex()]
 	var b strings.Builder
-	for _, server := range []string{"creative", "survival"} {
-		s := item.Servers[server]
+	for _, world := range p.a.cfg.Servers {
+		s := item.Servers[world.EffectiveID()]
 		state := "disabled"
 		if s.Enabled {
 			state = versionText(s.Version)
@@ -201,7 +201,7 @@ func (p *updatesPage) selectPack() {
 				state = "unknown (explicit version selection required)"
 			}
 		}
-		fmt.Fprintf(&b, "%s: %s  ", server, state)
+		fmt.Fprintf(&b, "%s: %s  ", world.Name, state)
 		if s.Pending != nil {
 			fmt.Fprintf(&b, "(pending %s) ", versionText(s.PendingVersion))
 		}
@@ -309,16 +309,7 @@ func (p *updatesPage) checkAllAddons() {
 		p.a.sync(func() { p.addonBusy = false; p.loadSources() })
 	}()
 }
-func (p *updatesPage) addonTargets() []string {
-	var ids []string
-	if p.creativeTarget.Checked() {
-		ids = append(ids, "creative")
-	}
-	if p.survivalTarget.Checked() {
-		ids = append(ids, "survival")
-	}
-	return ids
-}
+func (p *updatesPage) addonTargets() []string { return p.targetWorlds.selected() }
 func (p *updatesPage) localAddon() {
 	if p.addonBusy {
 		return
@@ -362,7 +353,7 @@ func (p *updatesPage) previewAddon(method string, params any) {
 			Warning string
 		}
 		p.addonCall("Staging reviewed versions...", "addons.stage", map[string]string{"PreviewID": preview.ID}, &result, func() {
-			p.setAddonMessage("Update staged. Use Content Packs to apply when stopped; the other server retains its deployed versions.")
+			p.setAddonMessage("Update staged. Use Content Packs to apply when stopped; other worlds retain their deployed versions.")
 			if result.Warning != "" {
 				p.setAddonMessage(result.Warning)
 			}

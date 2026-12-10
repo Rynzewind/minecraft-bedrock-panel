@@ -74,6 +74,17 @@ func (u *autoTestUpdates) Start(context.Context, string) (serverupdate.Status, e
 	u.started++
 	return serverupdate.Status{}, nil
 }
+func (u *autoTestUpdates) CheckAutomatic(ctx context.Context) (serverupdate.Check, error) {
+	return u.Check(ctx)
+}
+func (u *autoTestUpdates) StartAutomatic(ctx context.Context, version string, reserve func() (func(), error)) (serverupdate.Status, error) {
+	release, err := reserve()
+	if err != nil {
+		return serverupdate.Status{}, err
+	}
+	defer release()
+	return u.Start(ctx, version)
+}
 func autoController(t *testing.T) (*Controller, *autoTestSupervisor) {
 	t.Helper()
 	s := &autoTestSupervisor{states: []supervisor.Status{{ID: "creative", State: supervisor.Running, Ready: true}, {ID: "survival", State: supervisor.Running, Ready: true}}}
@@ -112,6 +123,26 @@ func TestAutomaticServerUpdateHonorsOffPlayersAndProtocol(t *testing.T) {
 		})
 	}
 }
+
+func TestAutomaticCycleIgnoresDisabledWorldAndItsPendingWork(t *testing.T) {
+	c, s := autoController(t)
+	s.states = append(s.states, supervisor.Status{ID: "test", State: supervisor.Stopped, Disabled: true})
+	c.settings = &testPendingSettings{}
+	updates := &autoTestUpdates{check: serverupdate.Check{Needed: true, Release: serverupdate.Release{Compatible: true, Version: "1.26.60"}}}
+	c.updates = updates
+	if _, err := c.automaticCycle(context.Background()); err != nil || updates.started != 1 {
+		t.Fatalf("disabled world blocked automatic update: %v", err)
+	}
+	s.states[0].Disabled = true
+	s.states[1].Disabled = true
+	if c.automaticIdle() {
+		t.Fatal("all-disabled fleet started automatic maintenance")
+	}
+}
+
+type testPendingSettings struct{ fakeSettings }
+
+func (testPendingSettings) Pending(id string) bool { return id == "test" }
 func TestAutoSwitchesCanBeDisabledDuringMaintenance(t *testing.T) {
 	c, _ := autoController(t)
 	c.updates = fakeUpdates{busy: true, recovery: true}
@@ -146,7 +177,12 @@ func TestAutomaticAddonUpdatesEnabledPackWithBackupAndRestart(t *testing.T) {
 	root := t.TempDir()
 	world := filepath.Join(root, "world")
 	os.MkdirAll(world, 0700)
-	manager, err := contentpacks.NewManager(filepath.Join(root, "library"), []config.Server{{ID: "creative", Process: &config.Process{WorkingDirectory: root, WorldDirectory: world}}})
+	testRoot := t.TempDir()
+	testWorld := filepath.Join(testRoot, "world")
+	if err := os.MkdirAll(testWorld, 0700); err != nil {
+		t.Fatal(err)
+	}
+	manager, err := contentpacks.NewManager(filepath.Join(root, "library"), []config.Server{{ID: "creative", Process: &config.Process{WorkingDirectory: root, WorldDirectory: world}}, {ID: "test", Disabled: true, Process: &config.Process{WorkingDirectory: testRoot, WorldDirectory: testWorld}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -169,7 +205,14 @@ func TestAutomaticAddonUpdatesEnabledPackWithBackupAndRestart(t *testing.T) {
 	if err = manager.Apply("creative"); err != nil {
 		t.Fatal(err)
 	}
+	if err = manager.Stage("test", id, true); err != nil {
+		t.Fatal(err)
+	}
+	if err = manager.Apply("test"); err != nil {
+		t.Fatal(err)
+	}
 	c, s := autoController(t)
+	s.states = append(s.states, supervisor.Status{ID: "test", Name: "Test", Disabled: true, State: supervisor.Stopped})
 	no := false
 	c.automatic.Set(&no, nil)
 	c.packs = manager
@@ -197,9 +240,43 @@ func TestAutomaticAddonUpdatesEnabledPackWithBackupAndRestart(t *testing.T) {
 	if s.stops != 1 || s.starts != 1 {
 		t.Fatal("wrong running state restoration")
 	}
+	if packs[0].Servers["test"].Version != [3]int{1, 0, 0} || len(manager.Pending("test")) != 0 {
+		t.Fatal("automatic update changed disabled world's pack")
+	}
 	backups, _ := filepath.Glob(filepath.Join(root, "library", "backups", "creative", "*", "manifest.json"))
 	if len(backups) < 2 {
 		t.Fatal("update backup not created")
+	}
+	s.states[2] = supervisor.Status{ID: "test", Name: "Test", State: supervisor.Running, Ready: true}
+	cfg, err := config.Load(filepath.Join("..", "..", "config.example.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	extra := cfg.Servers[0]
+	extra.ID = "test"
+	extra.Name = "Test"
+	extra.NetworkID = "77"
+	cfg.Servers = append(cfg.Servers, extra)
+	b, err := json.Marshal(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	configPath := filepath.Join(root, "fixture-config.json")
+	if err = os.WriteFile(configPath, b, 0600); err != nil {
+		t.Fatal(err)
+	}
+	c.SetAddonUpdates(credentials, configPath, root)
+	s.onStart = func(server string) error {
+		if server != "test" {
+			t.Fatalf("caught-up world %s was restarted", server)
+		}
+		return manager.Apply(server)
+	}
+	if message, err = c.automaticCycle(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if manager.InventoryState()[0].Servers["test"].Version != [3]int{2, 0, 0} || s.stops != 2 || s.starts != 2 {
+		t.Fatal("re-enabled world failed to catch up", message)
 	}
 }
 

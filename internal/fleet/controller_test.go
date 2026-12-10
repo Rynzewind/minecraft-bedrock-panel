@@ -138,6 +138,26 @@ func TestRecoveryLeavesIntentionallyStoppedServersOff(t *testing.T) {
 	}
 }
 
+func TestDisabledWorldSkippedByStartAndRecovery(t *testing.T) {
+	for _, action := range []string{"start-all", "recover"} {
+		e, h, _ := fixture(supervisor.Status{ID: "test", State: supervisor.Failed, Disabled: true}, supervisor.Status{ID: "creative", State: supervisor.Failed})
+		h.on = true
+		e.Ready = func(_ context.Context, s supervisor.Status) error {
+			if s.ID == "test" {
+				t.Fatal("waited for disabled world")
+			}
+			return nil
+		}
+		if err := e.Run(context.Background(), action, nil); err != nil {
+			t.Fatal(err)
+		}
+		states := e.Client.(*fakeClient).states
+		if states[0].State != supervisor.Failed || states[1].State != supervisor.Running {
+			t.Fatal(states)
+		}
+	}
+}
+
 type orphanHost struct{ fakeHost }
 
 func (h *orphanHost) VerifyStopped() error { return errors.New("orphan server still running") }

@@ -24,10 +24,14 @@ func filterAddonLibrary(files []FileEntry, include bool) []FileEntry {
 	return result
 }
 func BuildInventoryWithOptions(root, output string, options SnapshotOptions) ([]FileEntry, error) {
-	files, err := BuildInventory(root, output)
+	scope, err := loadSnapshotScope(root, options)
+	if err != nil {
+		return nil, err
+	}
+	files, err := buildInventory(root, output, true, scope)
 	return filterAddonLibrary(files, options.IncludeAddons), err
 }
-func inventoryForSnapshotSizing(root, output string, include bool) ([]FileEntry, error) {
-	files, err := inventoryForSizing(root, output)
+func inventoryForSnapshotSizing(root, output string, include bool, scope snapshotScope) ([]FileEntry, error) {
+	files, err := buildInventory(root, output, false, scope)
 	return filterAddonLibrary(files, include), err
 }

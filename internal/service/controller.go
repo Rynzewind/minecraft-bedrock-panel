@@ -36,6 +36,7 @@ type pendingEnrollment struct {
 	accountID  string
 }
 type Controller struct {
+	serverConfigPath              string
 	automatic                     *autoupdate.Store
 	onlineAuthenticationReset     func(string)
 	onlineRuntimeStatus           func([]online.Status) []online.Status
@@ -108,6 +109,13 @@ func NewController(store *accountstore.Store, m *accounts.Manager, a accounts.Au
 func NewManagedController(store *accountstore.Store, m *accounts.Manager, a accounts.Authenticator, s serverSupervisor, p packManager) *Controller {
 	c := NewController(store, m, a)
 	c.supervisor = s
+	if m != nil && s != nil {
+		names := map[string]string{}
+		for _, state := range s.Statuses() {
+			names[state.ID] = state.Name
+		}
+		m.SetServerNames(names)
+	}
 	c.packs = p
 	return c
 }
@@ -153,6 +161,8 @@ func (c *Controller) Handle(ctx context.Context, method string, raw json.RawMess
 		return c.handleAchievements(ctx, method, raw)
 	}
 	switch method {
+	case "server.set_enabled":
+		return nil, c.setWorldEnabled(ctx, raw)
 	case "player.role.set":
 		var p struct {
 			XUID string `json:"xuid"`
@@ -235,7 +245,7 @@ func (c *Controller) Handle(ctx context.Context, method string, raw json.RawMess
 			}
 			if c.manager != nil {
 				for _, active := range c.manager.Snapshot().Active {
-					if active.Server == statuses[i].Name {
+					if active.ServerID == statuses[i].ID {
 						statuses[i].Players++
 					}
 				}

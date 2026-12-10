@@ -19,6 +19,7 @@ import (
 	"nethernet-multi-server/internal/addonupdates"
 	"nethernet-multi-server/internal/adminapi"
 	"nethernet-multi-server/internal/autoupdate"
+	"nethernet-multi-server/internal/config"
 	"nethernet-multi-server/internal/contentpacks"
 	"nethernet-multi-server/internal/online"
 	"nethernet-multi-server/internal/serversettings"
@@ -103,53 +104,56 @@ type windowSpec struct{ HasAccountPool, HasConsoleUsers, HasStartStopControl boo
 func mainWindowSpec() windowSpec { return windowSpec{HasAccountPool: true, HasConsoleUsers: true} }
 
 type adminWindow struct {
-	survivalAchievementCheck                                           *walk.CheckBox
-	survivalAchievementInfo                                            *walk.TextLabel
-	activity                                                           *walk.GroupBox
-	survivalAchievementKnown                                           bool
-	survivalAchievementEnabled                                         bool
-	online                                                             *onlinePage
-	trayCreate                                                         func(walk.Form) (*walk.NotifyIcon, error)
-	trayFailures                                                       int
-	trayPrevious                                                       uintptr
-	fleetBusy                                                          atomic.Bool
-	fleetState                                                         *fleetRuntime
-	tray                                                               *walk.NotifyIcon
-	trayActions                                                        []*walk.Action
-	quitting                                                           bool
-	startHidden                                                        bool
-	updates                                                            *updatesPage
-	migration                                                          *migrationPage
-	mw                                                                 *walk.MainWindow
-	status, serverSummary                                              *walk.Label
-	accounts, players                                                  *walk.TableView
-	broadcasters                                                       *walk.TableView
-	broadcasterModel                                                   accountTableModel
-	helperToggle, broadcasterToggle                                    *walk.PushButton
-	accountPool, consoleUsers                                          *walk.GroupBox
-	servers, packs, sessions                                           *walk.TableView
-	navigation                                                         *walk.TabWidget
-	viewport                                                           *walk.ScrollView
-	events                                                             *walk.TextEdit
-	serverLog                                                          *walk.TextEdit
-	add, edit, reauth, remove, reassign, unpair, setRole, onlineAccess *walk.PushButton
-	start, stop, restart                                               *walk.PushButton
-	startAll, stopAll, restartAll                                      *walk.PushButton
-	serverSettingsButton                                               *walk.PushButton
-	uninstallPackButton                                                *walk.PushButton
-	applyCreative, applySurvival                                       *walk.PushButton
-	cancelCreative, cancelSurvival                                     *walk.PushButton
-	accountModel                                                       accountTableModel
-	playerModel                                                        playerTableModel
-	serverModel                                                        serverTableModel
-	packModel                                                          packTableModel
-	sessionModel                                                       sessionTableModel
-	client                                                             pipeClient
-	state                                                              ViewState
-	closed                                                             atomic.Bool
-	refreshSeq                                                         atomic.Uint64
-	eventMu                                                            sync.Mutex
-	lastError                                                          string
+	cfg                                                                        config.Config
+	toggleWorld                                                                *walk.PushButton
+	packWorld                                                                  *walk.ComboBox
+	packEnable, packDisable, packRequired, packOptional, packApply, packCancel *walk.PushButton
+	survivalAchievementCheck                                                   *walk.CheckBox
+	survivalAchievementInfo                                                    *walk.TextLabel
+	activity                                                                   *walk.GroupBox
+	survivalAchievementKnown                                                   bool
+	survivalAchievementEnabled                                                 bool
+	online                                                                     *onlinePage
+	trayCreate                                                                 func(walk.Form) (*walk.NotifyIcon, error)
+	trayFailures                                                               int
+	trayPrevious                                                               uintptr
+	fleetBusy                                                                  atomic.Bool
+	fleetState                                                                 *fleetRuntime
+	tray                                                                       *walk.NotifyIcon
+	trayActions                                                                []*walk.Action
+	quitting                                                                   bool
+	startHidden                                                                bool
+	updates                                                                    *updatesPage
+	migration                                                                  *migrationPage
+	mw                                                                         *walk.MainWindow
+	status                                                                     *walk.Label
+	serverSummary                                                              *walk.TextLabel
+	accounts, players                                                          *walk.TableView
+	broadcasters                                                               *walk.TableView
+	broadcasterModel                                                           accountTableModel
+	helperToggle, broadcasterToggle                                            *walk.PushButton
+	accountPool, consoleUsers                                                  *walk.GroupBox
+	servers, packs, sessions                                                   *walk.TableView
+	navigation                                                                 *walk.TabWidget
+	viewport                                                                   *walk.ScrollView
+	events                                                                     *walk.TextEdit
+	serverLog                                                                  *walk.TextEdit
+	add, edit, reauth, remove, reassign, unpair, setRole, onlineAccess         *walk.PushButton
+	start, stop, restart                                                       *walk.PushButton
+	startAll, stopAll, restartAll                                              *walk.PushButton
+	serverSettingsButton                                                       *walk.PushButton
+	uninstallPackButton                                                        *walk.PushButton
+	accountModel                                                               accountTableModel
+	playerModel                                                                playerTableModel
+	serverModel                                                                serverTableModel
+	packModel                                                                  packTableModel
+	sessionModel                                                               sessionTableModel
+	client                                                                     pipeClient
+	state                                                                      ViewState
+	closed                                                                     atomic.Bool
+	refreshSeq                                                                 atomic.Uint64
+	eventMu                                                                    sync.Mutex
+	lastError                                                                  string
 }
 
 func runAdmin() {
@@ -172,7 +176,12 @@ func runAdmin() {
 		return
 	}
 	defer windows.CloseHandle(instance)
-	a := &adminWindow{startHidden: startup}
+	cfg, err := config.Load(filepath.Join(filepath.Dir(exe), "config.json"))
+	if err != nil {
+		walk.MsgBox(nil, "World configuration", err.Error(), walk.MsgBoxIconError)
+		return
+	}
+	a := &adminWindow{startHidden: startup, cfg: cfg}
 	if err := a.create(); err != nil {
 		walk.MsgBox(nil, "NetherNet Multi-Server Admin", err.Error(), walk.MsgBoxIconError)
 		return
@@ -201,7 +210,7 @@ func runAdmin() {
 	a.closed.Store(true)
 }
 func (a *adminWindow) create() error {
-	accountPool := GroupBox{AssignTo: &a.accountPool, Title: "Account Pool", StretchFactor: 1, Layout: VBox{}, Children: []Widget{TableView{AssignTo: &a.accounts, Model: &a.accountModel, AlternatingRowBG: true, LastColumnStretched: true, Columns: []TableViewColumn{{Title: "Person", Width: 120}, {Title: "Email label", Width: 180}, {Title: "Xbox gamertag", Width: 135}, {Title: "Status", Width: 85}, {Title: "Assigned / active user", Width: 135}, {Title: "Server", Width: 75}, {Title: "Account role", Width: 120}}, OnCurrentIndexChanged: func() { a.accountSelectionChanged(false) }}, Composite{Layout: HBox{}, Children: []Widget{PushButton{AssignTo: &a.add, Text: "Add account", OnClicked: a.addAccount}, PushButton{Text: "Add broadcaster", OnClicked: a.addBroadcasterAccount}, PushButton{Text: "Account role...", OnClicked: a.setAccountRole}, PushButton{AssignTo: &a.onlineAccess, Text: "Online access...", ToolTipText: "Grant selected account access to Creative and/or Survival Friends connections", OnClicked: a.grantSelectedAccountOnlineAccess}, PushButton{AssignTo: &a.edit, Text: "Edit labels", OnClicked: a.editLabels}, PushButton{AssignTo: &a.reauth, Text: "Reauthenticate", OnClicked: a.reauthenticate}, PushButton{AssignTo: &a.remove, Text: "Remove", OnClicked: a.removeAccount}}}}}
+	accountPool := GroupBox{AssignTo: &a.accountPool, Title: "Account Pool", StretchFactor: 1, Layout: VBox{}, Children: []Widget{TableView{AssignTo: &a.accounts, Model: &a.accountModel, AlternatingRowBG: true, LastColumnStretched: true, Columns: []TableViewColumn{{Title: "Person", Width: 120}, {Title: "Email label", Width: 180}, {Title: "Xbox gamertag", Width: 135}, {Title: "Status", Width: 85}, {Title: "Assigned / active user", Width: 135}, {Title: "Server", Width: 75}, {Title: "Account role", Width: 120}}, OnCurrentIndexChanged: func() { a.accountSelectionChanged(false) }}, Composite{Layout: HBox{}, Children: []Widget{PushButton{AssignTo: &a.add, Text: "Add account", OnClicked: a.addAccount}, PushButton{Text: "Add broadcaster", OnClicked: a.addBroadcasterAccount}, PushButton{Text: "Account role...", OnClicked: a.setAccountRole}, PushButton{AssignTo: &a.onlineAccess, Text: "Online access...", ToolTipText: "Grant the selected account Friends access to specific worlds", OnClicked: a.grantSelectedAccountOnlineAccess}, PushButton{AssignTo: &a.edit, Text: "Edit labels", OnClicked: a.editLabels}, PushButton{AssignTo: &a.reauth, Text: "Reauthenticate", OnClicked: a.reauthenticate}, PushButton{AssignTo: &a.remove, Text: "Remove", OnClicked: a.removeAccount}}}}}
 	consoleUsers := GroupBox{AssignTo: &a.consoleUsers, Title: "Console Users", StretchFactor: 1, Layout: VBox{}, Children: []Widget{TableView{AssignTo: &a.players, Model: &a.playerModel, AlternatingRowBG: true, LastColumnStretched: true, Columns: []TableViewColumn{{Title: "Console gamertag", Width: 130}, {Title: "Assigned account", Width: 220}, {Title: "Role (all servers)", Width: 110}, {Title: "Status", Width: 80}, {Title: "Last seen", Width: 125}}, OnCurrentIndexChanged: a.updateActions}, Composite{Layout: HBox{}, Children: []Widget{PushButton{AssignTo: &a.reassign, Text: "Assign / Reassign", OnClicked: a.reassignPlayer}, PushButton{AssignTo: &a.unpair, Text: "Unpair", OnClicked: a.unpairPlayer}, PushButton{AssignTo: &a.setRole, Text: "Set role...", ToolTipText: "Set the selected console user role on all servers", OnClicked: a.setPlayerRole}}}}}
 	// Avoid nested default padding around account actions.
 	accountPool.Layout = VBox{Margins: Margins{Left: 6, Top: 6, Right: 6, Bottom: 6}, Spacing: 6}
@@ -231,42 +240,13 @@ func (a *adminWindow) create() error {
 		PushButton{AssignTo: &a.broadcasterToggle, Text: "Broadcasters (collapsed)", OnClicked: func() { a.toggleAccountSection(true) }}, broadcasterTable, VSpacer{}}
 	consoleUsers.Children = append(consoleUsers.Children, VSpacer{})
 	accountsPage := TabPage{Title: "Accounts", Layout: VBox{}, Children: []Widget{HSplitter{Children: []Widget{accountPool, consoleUsers}}}}
-	serversPage := TabPage{Title: "Servers", Layout: VBox{}, Children: []Widget{Composite{Layout: VBox{MarginsZero: true, Spacing: 4}, Children: []Widget{Composite{Layout: HBox{MarginsZero: true}, Children: []Widget{CheckBox{AssignTo: &a.survivalAchievementCheck, Text: "Survival achievement flags enabled", MinSize: Size{Width: 340}, StretchFactor: 1, Tristate: true, Enabled: false}, PushButton{Text: "Change...", OnClicked: a.openSurvivalAchievements}}}, TextLabel{AssignTo: &a.survivalAchievementInfo, Text: "Waiting for achievement status..."}}}, TableView{MinSize: Size{Height: 120}, AssignTo: &a.servers, Model: &a.serverModel, AlternatingRowBG: true, LastColumnStretched: true, Columns: []TableViewColumn{{Title: "Server", Width: 260}, {Title: "State", Width: 120}, {Title: "Players", Width: 70}, {Title: "PID", Width: 90}, {Title: "Changes", Width: 130}}, OnCurrentIndexChanged: a.updateManagementActions}, Composite{Layout: HBox{MarginsZero: true, Spacing: 6}, Children: []Widget{PushButton{AssignTo: &a.start, Text: "Start", Background: SolidColorBrush{Color: walk.RGB(120, 200, 120)}, OnClicked: func() { a.serverAction("server.start") }}, PushButton{AssignTo: &a.stop, Text: "Stop", Background: SolidColorBrush{Color: walk.RGB(220, 120, 120)}, OnClicked: func() { a.serverAction("server.stop") }}, PushButton{AssignTo: &a.restart, Text: "Restart", Background: SolidColorBrush{Color: walk.RGB(235, 190, 90)}, OnClicked: func() { a.serverAction("server.restart") }}, PushButton{AssignTo: &a.serverSettingsButton, Text: "Settings...", ToolTipText: "Server Settings", OnClicked: a.openServerSettings}, PushButton{Text: "Achievements...", OnClicked: a.openAchievements}}}, Composite{Layout: HBox{MarginsZero: true, Spacing: 6}, Children: []Widget{PushButton{AssignTo: &a.startAll, Text: "Start All Servers", OnClicked: func() { a.allServerAction("server.start") }}, PushButton{AssignTo: &a.stopAll, Text: "Stop All Servers", OnClicked: func() { a.allServerAction("server.stop") }}, PushButton{AssignTo: &a.restartAll, Text: "Restart All Servers", OnClicked: func() { a.allServerAction("server.restart") }}}}, TextEdit{AssignTo: &a.serverLog, ReadOnly: true, MinSize: Size{Height: 32}, MaxSize: Size{Height: 48}}}}
-	packsPage := TabPage{Title: "Content Packs", Layout: VBox{}, Children: []Widget{
-		TextLabel{Text: "Import add-ons downloaded separately, then enable them for either server. Changes are safely staged until Apply or Restart."},
-		TableView{AssignTo: &a.packs, MinSize: Size{Height: 160}, StretchFactor: 1, Model: &a.packModel, MultiSelection: true, AlternatingRowBG: true, LastColumnStretched: true, Columns: []TableViewColumn{{Title: "Pack", Width: 190}, {Title: "Type", Width: 75}, {Title: "Version", Width: 75}, {Title: "UUID", Width: 245}, {Title: "Creative", Width: 150}, {Title: "Survival", Width: 150}}, OnCurrentIndexChanged: a.updateManagementActions, OnSelectedIndexesChanged: a.updateManagementActions},
-		Composite{Layout: HBox{}, Children: []Widget{PushButton{Text: "Import add-ons...", OnClicked: a.importPack}, PushButton{AssignTo: &a.uninstallPackButton, Text: "Uninstall selected", OnClicked: a.uninstallPack}, PushButton{Text: "Enable Creative", OnClicked: func() { a.stagePack("creative", true) }}, PushButton{Text: "Disable Creative", OnClicked: func() { a.stagePack("creative", false) }}, PushButton{Text: "Enable Survival", OnClicked: func() { a.stagePack("survival", true) }}, PushButton{Text: "Disable Survival", OnClicked: func() { a.stagePack("survival", false) }}}},
-		Composite{Layout: HBox{}, Children: []Widget{PushButton{Text: "Require packs: Creative", OnClicked: func() { a.stagePolicy("creative", true) }}, PushButton{Text: "Optional packs: Creative", OnClicked: func() { a.stagePolicy("creative", false) }}, PushButton{Text: "Require packs: Survival", OnClicked: func() { a.stagePolicy("survival", true) }}, PushButton{Text: "Optional packs: Survival", OnClicked: func() { a.stagePolicy("survival", false) }}}},
-		Composite{Layout: HBox{}, Children: []Widget{PushButton{AssignTo: &a.applyCreative, Text: "Apply Creative now", OnClicked: func() { a.applyPacks("creative") }}, PushButton{AssignTo: &a.cancelCreative, Text: "Cancel Creative pending", OnClicked: func() { a.cancelPending("creative") }}, PushButton{AssignTo: &a.applySurvival, Text: "Apply Survival now", OnClicked: func() { a.applyPacks("survival") }}, PushButton{AssignTo: &a.cancelSurvival, Text: "Cancel Survival pending", OnClicked: func() { a.cancelPending("survival") }}, Label{Text: "Running servers apply changes at their next restart."}}},
-	}}
-	// Long action bars get compact rows; page scrollviews handle short displays.
-	for _, index := range []int{2, 3, 4} {
-		bar := packsPage.Children[index].(Composite)
-		bar.Layout = VBox{MarginsZero: true, Spacing: 6}
-		var rows []Widget
-		limit := 3
-		if index != 2 {
-			limit = 2
-		}
-		for start := 0; start < len(bar.Children); start += limit {
-			end := min(start+limit, len(bar.Children))
-			children := bar.Children[start:end]
-			if len(children) == 1 {
-				if label, ok := children[0].(Label); ok {
-					rows = append(rows, TextLabel{Text: label.Text})
-					continue
-				}
-			}
-			rows = append(rows, Composite{Layout: HBox{MarginsZero: true, Spacing: 6}, Children: children})
-		}
-		bar.Children = rows
-		packsPage.Children[index] = bar
-	}
+	serversPage := TabPage{Title: "Servers", Layout: VBox{}, Children: []Widget{Composite{Layout: VBox{MarginsZero: true, Spacing: 4}, Children: []Widget{Composite{Layout: HBox{MarginsZero: true}, Children: []Widget{CheckBox{AssignTo: &a.survivalAchievementCheck, Text: "Survival achievement flags enabled", MinSize: Size{Width: 340}, StretchFactor: 1, Tristate: true, Enabled: false}, PushButton{Text: "Change...", OnClicked: a.openSurvivalAchievements}}}, TextLabel{AssignTo: &a.survivalAchievementInfo, Text: "Waiting for achievement status..."}}}, TableView{MinSize: Size{Height: max(120, 28+min(4, len(a.cfg.Servers))*40)}, AssignTo: &a.servers, Model: &a.serverModel, AlternatingRowBG: true, LastColumnStretched: true, Columns: []TableViewColumn{{Title: "Server", Width: 260}, {Title: "State", Width: 120}, {Title: "Players", Width: 70}, {Title: "PID", Width: 90}, {Title: "Changes", Width: 130}}, OnCurrentIndexChanged: a.updateManagementActions}, Composite{Layout: HBox{MarginsZero: true, Spacing: 6}, Children: []Widget{PushButton{AssignTo: &a.start, Text: "Start", Background: SolidColorBrush{Color: walk.RGB(120, 200, 120)}, OnClicked: func() { a.serverAction("server.start") }}, PushButton{AssignTo: &a.stop, Text: "Stop", Background: SolidColorBrush{Color: walk.RGB(220, 120, 120)}, OnClicked: func() { a.serverAction("server.stop") }}, PushButton{AssignTo: &a.restart, Text: "Restart", Background: SolidColorBrush{Color: walk.RGB(235, 190, 90)}, OnClicked: func() { a.serverAction("server.restart") }}, PushButton{AssignTo: &a.serverSettingsButton, Text: "Settings...", ToolTipText: "Server Settings", OnClicked: a.openServerSettings}, PushButton{Text: "Achievements...", OnClicked: a.openAchievements}, PushButton{AssignTo: &a.toggleWorld, Text: "Disable world", Enabled: false, OnClicked: a.toggleSelectedWorld}}}, Composite{Layout: HBox{MarginsZero: true, Spacing: 6}, Children: []Widget{PushButton{AssignTo: &a.startAll, Text: "Start All Servers", OnClicked: func() { a.allServerAction("server.start") }}, PushButton{AssignTo: &a.stopAll, Text: "Stop All Servers", OnClicked: func() { a.allServerAction("server.stop") }}, PushButton{AssignTo: &a.restartAll, Text: "Restart All Servers", OnClicked: func() { a.allServerAction("server.restart") }}}}, TextEdit{AssignTo: &a.serverLog, ReadOnly: true, MinSize: Size{Height: 32}, MaxSize: Size{Height: 48}}}}
+	packsPage := a.contentPacksTab()
 	sessionsPage := TabPage{Title: "Player History", Layout: VBox{}, Children: []Widget{
 		TextLabel{Text: "Persistent join and leave history. SIMULTANEOUS DROP marks different players disconnecting within five seconds."},
 		TableView{AssignTo: &a.sessions, MinSize: Size{Height: 120}, StretchFactor: 1, Model: &a.sessionModel, AlternatingRowBG: true, LastColumnStretched: true, Columns: []TableViewColumn{{Title: "Time", Width: 170}, {Title: "Event", Width: 90}, {Title: "Console player", Width: 140}, {Title: "Assigned account", Width: 190}, {Title: "Server", Width: 170}, {Title: "Duration", Width: 80}, {Title: "Reason", Width: 250}, {Title: "Alert", Width: 160}}},
 	}}
-	w := MainWindow{Visible: !a.startHidden, AssignTo: &a.mw, Title: "NetherNet Multi-Server Administrator", Icon: 2, MinSize: Size{Width: 640, Height: 420}, Size: Size{Width: 1280, Height: 760}, Layout: VBox{}, Children: []Widget{minecraftAdministratorBanner(), Composite{Layout: HBox{}, Children: []Widget{Label{AssignTo: &a.status, Text: "Connecting to server..."}, HSpacer{}, Label{AssignTo: &a.serverSummary, Text: "Creative: 0  |  Survival: 0  |  Active: 0"}, PushButton{Text: "Refresh", OnClicked: a.refresh}}}, TabWidget{AssignTo: &a.navigation, StretchFactor: 1, Pages: []TabPage{scrollableAdminPage(serversPage), scrollableAdminPage(packsPage), scrollableAdminPage(accountsPage, &a.viewport), scrollableAdminPage(sessionsPage), scrollableAdminPage(a.migrationTab()), scrollableAdminPage(a.updatesTab()), scrollableAdminPage(a.onlineTab())}}, GroupBox{AssignTo: &a.activity, Title: "Activity", MinSize: Size{Height: 96}, MaxSize: Size{Height: 96}, Layout: VBox{}, Children: []Widget{TextEdit{AssignTo: &a.events, ReadOnly: true, MinSize: Size{Height: 40}, Text: "Account passwords and authentication tokens are never shown here.\r\n"}}}}}
+	w := MainWindow{Visible: !a.startHidden, AssignTo: &a.mw, Title: "NetherNet Multi-Server Administrator", Icon: 2, MinSize: Size{Width: 640, Height: 420}, Size: Size{Width: 1280, Height: 760}, Layout: VBox{}, Children: []Widget{minecraftAdministratorBanner(), Composite{Layout: HBox{}, Children: []Widget{Label{AssignTo: &a.status, Text: "Connecting to server..."}, HSpacer{}, PushButton{Text: "Refresh", OnClicked: a.refresh}}}, TextLabel{AssignTo: &a.serverSummary, Text: a.state.worldSummary(a.cfg.Servers)}, TabWidget{AssignTo: &a.navigation, StretchFactor: 1, Pages: []TabPage{scrollableAdminPage(serversPage), scrollableAdminPage(packsPage), scrollableAdminPage(accountsPage, &a.viewport), scrollableAdminPage(sessionsPage), scrollableAdminPage(a.migrationTab()), scrollableAdminPage(a.updatesTab()), scrollableAdminPage(a.onlineTab())}}, GroupBox{AssignTo: &a.activity, Title: "Activity", MinSize: Size{Height: 96}, MaxSize: Size{Height: 96}, Layout: VBox{}, Children: []Widget{TextEdit{AssignTo: &a.events, ReadOnly: true, MinSize: Size{Height: 40}, Text: "Account passwords and authentication tokens are never shown here.\r\n"}}}}}
 	if err := w.Create(); err != nil {
 		return err
 	}
@@ -285,6 +265,7 @@ func (a *adminWindow) create() error {
 	installAdaptiveServerRows(a.servers, &a.serverModel)
 	installAdministratorDensity(a)
 	a.updateActions()
+	a.updateManagementActions()
 	return nil
 }
 func (a *adminWindow) poll() {
@@ -336,7 +317,7 @@ func (a *adminWindow) refresh() {
 				a.updates.applyAutomatic(automatic)
 			}
 			a.status.SetText(a.state.StatusText)
-			a.serverSummary.SetText(fmt.Sprintf("Creative: %d  |  Survival: %d  |  Active: %d", a.state.CreativeActive, a.state.SurvivalActive, a.state.ActiveCount))
+			a.serverSummary.SetText(a.state.worldSummary(a.cfg.Servers))
 			helpers, broadcasters := splitAccountRows(a.state.Accounts)
 			a.accountModel.set(helpers)
 			a.broadcasterModel.set(broadcasters)
@@ -415,22 +396,21 @@ func (a *adminWindow) updateManagementActions() {
 		action.SetEnabled(!a.fleetBusy.Load() && win.IsWindowEnabled(a.mw.Handle()))
 	}
 	row, ok := a.selectedServer()
+	ok = ok && a.state.Connected
 	a.start.SetEnabled(ok && row.CanStart)
 	a.stop.SetEnabled(ok && row.CanStop)
 	a.restart.SetEnabled(ok && row.CanRestart)
 	a.serverSettingsButton.SetEnabled(ok && row.State != string(supervisor.Unconfigured))
-	packSelected := len(a.selectedPacks()) > 0
-	if a.uninstallPackButton != nil {
-		a.uninstallPackButton.SetEnabled(packSelected)
+	if a.toggleWorld != nil {
+		label, hint := "Disable world", "Wait for all players to leave before disabling this world."
+		if row.Disabled {
+			label, hint = "Enable world", "Start this world and resume its normal availability."
+		}
+		a.toggleWorld.SetText(label)
+		a.toggleWorld.SetToolTipText(hint)
+		a.toggleWorld.SetEnabled(ok && row.CanToggle && !a.fleetBusy.Load())
 	}
-	creative, creativeOK := a.serverByID("creative")
-	survival, survivalOK := a.serverByID("survival")
-	if a.applyCreative != nil {
-		a.applyCreative.SetEnabled(creativeOK && creative.State == string(supervisor.Stopped) && creative.Pending != "")
-		a.cancelCreative.SetEnabled(creativeOK && creative.Pending != "")
-		a.applySurvival.SetEnabled(survivalOK && survival.State == string(supervisor.Stopped) && survival.Pending != "")
-		a.cancelSurvival.SetEnabled(survivalOK && survival.Pending != "")
-	}
+	a.updatePackActions()
 	if ok {
 		go func(id string) {
 			ctx, cancel := timeoutContext()
@@ -736,7 +716,9 @@ func (a *adminWindow) applyDisconnected(err error) {
 	a.applyAchievementStatus(serversettings.AchievementStatus{}, err)
 	a.state = ViewState{}
 	a.status.SetText("Server administrator connection unavailable - server may be stopped or running an older build")
-	a.serverSummary.SetText("Creative: -  |  Survival: -  |  Active: -")
+	a.serverSummary.SetText(a.state.worldSummary(a.cfg.Servers))
+
+	a.updateManagementActions()
 	a.accountModel.set(nil)
 	a.playerModel.set(nil)
 	message := err.Error()
@@ -956,7 +938,7 @@ func (a *adminWindow) call(method string, params any, success string) {
 				a.appendEvent(success)
 				a.refresh()
 				// Account-side Online access changes also update the Online ACL table.
-				// Reload it here so the Creative/Survival ticks are never left stale.
+				// Reload it here so world permissions stay current.
 				if a.online != nil && a.online.loaded {
 					a.online.load()
 				}

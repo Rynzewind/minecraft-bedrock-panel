@@ -14,7 +14,7 @@ func TestBuildViewStateShowsBothSidesOfAssignment(t *testing.T) {
 	if state.Accounts[0].CurrentPlayer != "KevPS5" || state.Players[0].AccountDisplay != "Kevin / kevin@example.com / HelperOne" {
 		t.Fatalf("%+v", state)
 	}
-	if state.CreativeActive != 1 || state.ActiveCount != 1 {
+	if state.ActiveByWorldName["Private Creative Server"] != 1 || state.ActiveCount != 1 {
 		t.Fatalf("%+v", state)
 	}
 }

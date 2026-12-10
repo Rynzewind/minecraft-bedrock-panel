@@ -34,7 +34,7 @@ func (c *Controller) handleAchievements(ctx context.Context, method string, raw 
 				}
 				if c.manager != nil {
 					for _, lease := range c.manager.Snapshot().Active {
-						if lease.Server == s.Name {
+						if lease.ServerID == s.ID {
 							return nil, coded{"server_busy", "Wait for player connections to close before changing achievements."}
 						}
 					}

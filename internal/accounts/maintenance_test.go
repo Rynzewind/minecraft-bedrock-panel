@@ -10,7 +10,8 @@ import (
 
 func TestServerMaintenanceProtectsExistingPlayersAndOnlyBlocksItsServer(t *testing.T) {
 	m := testManager(t, 2)
-	before := time.Now().UTC()
+	// A fast local lease can start and finish on the same Windows clock tick.
+	before := time.Now().UTC().Add(-time.Second)
 	lease, e := m.Acquire(context.Background(), Player{XUID: "survival-player"}, "Survival")
 	if e != nil {
 		t.Fatal(e)

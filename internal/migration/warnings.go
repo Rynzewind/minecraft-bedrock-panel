@@ -24,7 +24,7 @@ func (m *Manager) broadcast(ctx context.Context, text string) {
 		Announce(context.Context, string, string) error
 	})
 	for _, s := range m.supervisor.Statuses() {
-		if s.State != supervisor.Running {
+		if s.Disabled || s.State != supervisor.Running {
 			continue
 		}
 		if !ok {
@@ -39,7 +39,7 @@ func (m *Manager) broadcast(ctx context.Context, text string) {
 func (m *Manager) warnScheduled(ctx context.Context) error {
 	running := false
 	for _, s := range m.supervisor.Statuses() {
-		if s.State == supervisor.Running {
+		if !s.Disabled && s.State == supervisor.Running {
 			running = true
 		}
 	}

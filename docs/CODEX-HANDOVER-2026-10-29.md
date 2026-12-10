@@ -1,3 +1,11 @@
+## 10 December 2026 — Test world controls and scheduled backups
+
+World selectors and add-on assignments use the configured world list, including Test. In Servers, select an empty world and choose **Disable world** to stop it and hide it from discovery. The toggle keeps its world data, add-ons, and settings and creates no backup. **Enable world** starts that same saved world. Test stays LAN only under the existing Online settings.
+
+Automatic startup and updates skip disabled worlds. Scheduled snapshots omit their world folders and identities and record the omitted world IDs in the manifest. A manual full snapshot still includes disabled worlds. A fixture verified scheduled archive integrity, restored the enabled world and its Online settings, and confirmed manual inclusion.
+
+Changes were developed apart from the installed copy. Check the release record for publication and installation status. Verify player counts immediately before any live update. Keep Survival running while players are connected. The user reported that the panel crashed, which does not establish server or player state.
+
 # Third LAN-only Test server created — 10 December 2026
 
 User requested a third server and selected EMPTY CREATIVE WORLD, LAN ONLY. Created managed IDtest, displayTest, levelTest World under C:\MinecraftServers\Test, Bedrock1.26.70.3/protocol2259. New independent world generated; active resource/behavior lists both[] (zero add-ons). Matches original Creative peaceful/cheats/operator defaults; view-distance12 for lower test load, maxplayers10, resource download not required. Native allowlist/permissions files initialized empty, online-mode=true. Existing helpers/mappings reused through the authenticated LAN proxy; no new broadcaster/account required. Online settings explicitly contain Test disabled with no account/external port. No router forwarding added.

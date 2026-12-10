@@ -13,15 +13,19 @@ import (
 )
 
 type fakeProcess struct {
-	mu     sync.Mutex
-	writes string
-	done   chan error
+	writeError error
+	mu         sync.Mutex
+	writes     string
+	done       chan error
 }
 
 func (p *fakeProcess) PID() int { return 42 }
 func (p *fakeProcess) Write(b []byte) (int, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	if p.writeError != nil {
+		return 0, p.writeError
+	}
 	p.writes += string(b)
 	return len(b), nil
 }
@@ -35,6 +39,36 @@ func (f fakeFactory) Start(context.Context, config.Process, io.Writer) (Process,
 
 func configuredServer() config.Server {
 	return config.Server{ID: "creative", Name: "Creative", Process: &config.Process{Executable: `C:\MinecraftServers\Creative\bedrock_server.exe`, WorkingDirectory: `C:\MinecraftServers\Creative`, WorldDirectory: `C:\MinecraftServers\Creative\worlds\Private Creative Server`, LogDirectory: `C:\MinecraftServers\Creative\logs`}}
+}
+
+func TestDisabledWorldRefusesManualStartAndRetainsFlagAfterStop(t *testing.T) {
+	s := configuredServer()
+	s.Disabled = true
+	p := &fakeProcess{done: make(chan error, 1)}
+	m := New([]config.Server{s}, fakeFactory{p: p}, Options{})
+	if !m.Status(s.ID).Disabled || m.Start(context.Background(), s.ID) == nil {
+		t.Fatal("disabled world started")
+	}
+	if err := m.SetDisabled("missing", true); err == nil {
+		t.Fatal("unknown world accepted")
+	}
+	if err := m.SetDisabled(s.ID, false); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.Start(context.Background(), s.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.SetDisabled(s.ID, true); err != nil {
+		t.Fatal(err)
+	}
+	p.done <- nil
+	deadline := time.Now().Add(time.Second)
+	for m.Status(s.ID).State != Stopped && time.Now().Before(deadline) {
+		time.Sleep(time.Millisecond)
+	}
+	if got := m.Status(s.ID); !got.Disabled || got.State != Stopped {
+		t.Fatalf("unexpected status %+v", got)
+	}
 }
 
 func TestBeforeStopClosesOnlineBeforeBackendCommandWithoutHoldingManagerLock(t *testing.T) {
@@ -118,6 +152,21 @@ func TestStopTimeoutDoesNotKill(t *testing.T) {
 	}
 }
 
+func TestRejectedStopWriteLeavesEmptyRunningWorldControllable(t *testing.T) {
+	p := &fakeProcess{done: make(chan error, 1), writeError: fmt.Errorf("fixture rejected console write")}
+	m := New([]config.Server{configuredServer()}, fakeFactory{p: p}, Options{})
+	if err := m.Start(context.Background(), "creative"); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { p.done <- nil }()
+	if err := m.StopIfEmpty(context.Background(), "creative"); err == nil {
+		t.Fatal("missing stop error")
+	}
+	if got := m.Status("creative"); got.State != Running || got.PID != 42 {
+		t.Fatalf("failed stop stranded process: %+v", got)
+	}
+}
+
 func TestRecentLogIsBoundedAndExternalStateCanBeRecorded(t *testing.T) {
 	m := New([]config.Server{configuredServer()}, fakeFactory{}, Options{MaxLogBytes: 8})
 	m.log("creative").Write([]byte("1234567890"))
@@ -160,6 +209,19 @@ func TestConfiguredProcessPathSelectsCorrectServer(t *testing.T) {
 	}
 	if got := configuredProcessPID(processes, `C:\MinecraftServers\Survival\bedrock_server.exe`); got != 84 {
 		t.Fatalf("survival pid=%d", got)
+	}
+}
+
+func TestLegacyExternalProcessPreventsStart(t *testing.T) {
+	s := configuredServer()
+	s.ID = ""
+	m := New([]config.Server{s}, fakeFactory{}, Options{})
+	m.observeDetectedProcesses([]config.Server{s}, map[string]int{strings.ToLower(s.Process.Executable): 85}, "")
+	if got := m.Status(s.Name); got.State != ExternallyRunning || got.PID != 85 {
+		t.Fatalf("legacy external process lost: %+v", got)
+	}
+	if err := m.Start(context.Background(), s.Name); err == nil {
+		t.Fatal("started a second process")
 	}
 }
 

@@ -62,15 +62,12 @@ func New(servers []config.Server, factory ProcessFactory, opts Options) *Manager
 	}
 	m := &Manager{servers: map[string]*managed{}, factory: factory, opts: opts}
 	for _, s := range servers {
-		id := s.ID
-		if id == "" {
-			id = s.Name
-		}
+		id := s.EffectiveID()
 		state := Stopped
 		if s.Process == nil {
 			state = Unconfigured
 		}
-		m.servers[id] = &managed{cfg: s, status: Status{ID: id, Name: s.Name, State: state, Backend: s.Backend}, log: &boundedLog{max: opts.MaxLogBytes}}
+		m.servers[id] = &managed{cfg: s, status: Status{ID: id, Name: s.Name, State: state, Backend: s.Backend, Disabled: s.Disabled}, log: &boundedLog{max: opts.MaxLogBytes}}
 	}
 	return m
 }
@@ -150,6 +147,10 @@ func (m *Manager) Start(ctx context.Context, id string) error {
 	if s == nil {
 		m.mu.Unlock()
 		return errors.New("server not found")
+	}
+	if s.status.Disabled {
+		m.mu.Unlock()
+		return fmt.Errorf("server %s is disabled", id)
 	}
 	if s.status.State != Stopped && !(s.status.State == Failed && s.process == nil && s.status.PID == 0) {
 		state := s.status.State
@@ -242,7 +243,19 @@ func (m *Manager) stop(ctx context.Context, id string, onlyEmpty bool) error {
 	if m.opts.BeforeStop != nil {
 		m.opts.BeforeStop(id)
 	}
-	if _, err := p.Write([]byte("stop\r\n")); err != nil {
+	command := []byte("stop\r\n")
+	if n, err := p.Write(command); n != len(command) || err != nil {
+		if n == 0 {
+			m.mu.Lock()
+			if s.process == p && s.status.State == Stopping {
+				s.status.State = Running
+				s.status.Phase = "running"
+			}
+			m.mu.Unlock()
+		}
+		if err == nil {
+			return io.ErrShortWrite
+		}
 		return err
 	}
 	timer := time.NewTimer(m.opts.StopTimeout)
@@ -263,8 +276,25 @@ func (m *Manager) stop(ctx context.Context, id string, onlyEmpty bool) error {
 	}
 }
 func (m *Manager) Restart(ctx context.Context, id string) error {
+	if m.Status(id).Disabled {
+		return fmt.Errorf("server %s is disabled", id)
+	}
 	if err := m.Stop(ctx, id); err != nil {
 		return err
 	}
 	return m.Start(ctx, id)
+}
+
+func (m *Manager) SetDisabled(id string, disabled bool) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	s := m.servers[id]
+	if s == nil {
+		return errors.New("server not found")
+	}
+	if disabled && (s.status.Players > 0 || s.status.State == Starting || s.status.State == Stopping || s.status.State == ExternallyRunning) {
+		return fmt.Errorf("server %s is occupied or busy", id)
+	}
+	s.status.Disabled = disabled
+	return nil
 }

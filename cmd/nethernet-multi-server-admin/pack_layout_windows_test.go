@@ -30,7 +30,7 @@ func TestContentPackListRemainsReadableAndActionsReachable(t *testing.T) {
 			}
 			time.AfterFunc(200*time.Millisecond, func() {
 				a.mw.Synchronize(func() {
-					for _, button := range []*walk.PushButton{a.applySurvival, a.cancelSurvival} {
+					for _, button := range []*walk.PushButton{a.packApply, a.packCancel} {
 						assertActionFitsAncestorClients(t, button, a.mw)
 					}
 					a.mw.Close()

@@ -163,6 +163,9 @@ func (m *Manager) StartWithOptions(parent context.Context, output string, option
 		return "", err
 	}
 	for _, s := range m.supervisor.Statuses() {
+		if options.Kind == "scheduled" && s.Disabled {
+			continue
+		}
 		switch s.State {
 		case supervisor.Running, supervisor.Stopped, supervisor.Failed:
 		default:
@@ -276,7 +279,15 @@ func (m *Manager) capture(ctx context.Context, output string, options SnapshotOp
 		captureErr = e
 		return
 	}
-	files, e := inventoryForSnapshotSizing(m.root, output, includeAddons)
+	scope, e := loadSnapshotScope(m.root, options)
+	if e != nil {
+		captureErr = e
+		return
+	}
+	if len(scope.omitted) > 0 {
+		m.warning("Disabled worlds omitted: " + strings.Join(scope.omitted, ", "))
+	}
+	files, e := inventoryForSnapshotSizing(m.root, output, includeAddons, scope)
 	if e != nil {
 		captureErr = e
 		return
@@ -330,6 +341,9 @@ func (m *Manager) capture(ctx context.Context, output string, options SnapshotOp
 	}
 	m.phase("stopping", 10)
 	for _, s := range m.supervisor.Statuses() {
+		if scope.ids[s.ID] {
+			continue
+		}
 		if s.State == supervisor.Running {
 			running = append(running, s.ID)
 		} else if s.State != supervisor.Stopped && s.State != supervisor.Failed {
@@ -348,13 +362,16 @@ func (m *Manager) capture(ctx context.Context, output string, options SnapshotOp
 		}
 	}
 	for _, s := range m.supervisor.Statuses() {
+		if scope.ids[s.ID] {
+			continue
+		}
 		if s.State != supervisor.Stopped && s.State != supervisor.Failed {
 			captureErr = errors.New("server exit was not confirmed")
 			return
 		}
 	}
 	m.phase("copying", 20)
-	files, e = inventoryForSnapshotSizing(m.root, output, includeAddons)
+	files, e = inventoryForSnapshotSizing(m.root, output, includeAddons, scope)
 	if e != nil {
 		captureErr = e
 		return
@@ -368,6 +385,10 @@ func (m *Manager) capture(ctx context.Context, output string, options SnapshotOp
 		capturedEntry.Path = f.Path
 		files[i] = capturedEntry
 		m.phase("copying", 20+40*(i+1)/len(files))
+	}
+	if e = scope.rewriteMetadata(stage, files); e != nil {
+		captureErr = e
+		return
 	}
 	metadata, e := m.export()
 	if e != nil {
@@ -404,7 +425,7 @@ func (m *Manager) capture(ctx context.Context, output string, options SnapshotOp
 		components = append(components, Component{s.ID, s.Version})
 	}
 	manifest := Manifest{FormatVersion: FormatVersion, CreatedUTC: captured, SourceRoot: m.root, Files: files, Components: components, AddonLibraryIncluded: &includeAddons}
-	manifest.Backup = &BackupMetadata{Kind: options.Kind, Owner: owner, JobID: m.job.ID}
+	manifest.Backup = &BackupMetadata{Kind: options.Kind, Owner: owner, JobID: m.job.ID, OmittedWorlds: scope.omitted}
 	m.phase("compressing", 70)
 	localArchive := filepath.Join(stage, ".snapshot-"+m.job.ID+".partial")
 	if e = WriteArchive(ctx, stage, localArchive, manifest); e != nil {

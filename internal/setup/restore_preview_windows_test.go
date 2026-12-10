@@ -20,7 +20,7 @@ func TestRestorePreviewIncludesDisabledLibraryAndAssignments(t *testing.T) {
 		t.Fatal(e)
 	}
 	z := zip.NewWriter(file)
-	payload := map[string]string{"MultiServer/content-staging/state.json": `{"packs":[{"UUID":"a"},{"UUID":"b"}],"enabled":{"creative":{"a":true,"b":false},"survival":{"a":false,"b":true}},"pending":[{"ServerID":"survival","PackUUID":"a","Enable":true}]}`, "Creative/worlds/World/db/CURRENT": "world", "Addons/disabled.mcaddon": "archive"}
+	payload := map[string]string{"MultiServer/config.json": `{"servers":[{"id":"creative","name":"Creative"},{"id":"survival","name":"Survival"}]}`, "MultiServer/content-staging/state.json": `{"packs":[{"UUID":"a"},{"UUID":"b"}],"enabled":{"creative":{"a":true,"b":false},"survival":{"a":false,"b":true}},"pending":[{"ServerID":"survival","PackUUID":"a","Enable":true}]}`, "Creative/worlds/World/db/CURRENT": "world", "Addons/disabled.mcaddon": "archive"}
 	var entries []map[string]any
 	for name, data := range payload {
 		entry, _ := z.Create(name)

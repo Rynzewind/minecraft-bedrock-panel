@@ -7,6 +7,7 @@ import (
 	"github.com/lxn/walk"
 	. "github.com/lxn/walk/declarative"
 	"nethernet-multi-server/internal/accountstore"
+	"nethernet-multi-server/internal/config"
 	"nethernet-multi-server/internal/online"
 	"nethernet-multi-server/internal/service"
 	"strings"
@@ -22,7 +23,8 @@ type onlineCard struct {
 }
 type onlinePlayerModel struct {
 	walk.TableModelBase
-	rows []online.Player
+	rows   []online.Player
+	worlds []config.Server
 }
 
 func (m *onlinePlayerModel) RowCount() int { return len(m.rows) }
@@ -36,12 +38,12 @@ func (m *onlinePlayerModel) Value(r, c int) any {
 		return p.Gamertag
 	case 1:
 		return p.XUID
-	case 2:
-		return p.Permissions["creative"]
-	case 3:
-		return p.Permissions["survival"]
-	case 4:
+	case 2 + len(m.worlds):
 		return "Authenticated gateway ACL"
+	default:
+		if id := worldIDAt(m.worlds, c-2); id != "" {
+			return p.Permissions[id]
+		}
 	}
 	return ""
 }
@@ -59,7 +61,7 @@ type onlinePage struct {
 	gamertag, publicHost, preferred                       *walk.LineEdit
 	subnets                                               *walk.TextEdit
 	lookupAccount, knownAccount, serverFilter, typeFilter *walk.ComboBox
-	creative, survival                                    *walk.CheckBox
+	accessWorlds                                          worldChecks
 	allowUnknownFriendsRoute                              *walk.CheckBox
 	message                                               *walk.TextLabel
 	diagnostics, logs                                     *walk.TextEdit
@@ -70,28 +72,31 @@ type onlinePage struct {
 func (a *adminWindow) onlineTab() TabPage {
 	p := &onlinePage{a: a, cards: map[string]*onlineCard{}}
 	a.online = p
+	p.playerModel.worlds = a.cfg.Servers
 	overview := []Widget{TextLabel{Text: "Online starts only when server readiness, account health and effective backend firewall protection pass. Existing LAN entries stay local. Remote joining requires external verification."}, Composite{Layout: HBox{}, Children: []Widget{PushButton{Text: "Refresh Online status", OnClicked: p.load}, PushButton{Text: "Open Accounts", OnClicked: func() { a.navigation.SetCurrentIndex(2) }}}}}
-	for _, id := range []string{"creative", "survival"} {
+	for _, world := range a.cfg.Servers {
+		id := world.EffectiveID()
 		c := &onlineCard{}
 		p.cards[id] = c
-		overview = append(overview, GroupBox{Title: strings.Title(id), Layout: VBox{}, Children: []Widget{TextLabel{AssignTo: &c.status, Text: "Disabled — load status to inspect configuration."}, CheckBox{AssignTo: &c.enabled, Text: "Enable Online Access"}, Label{Text: "Broadcaster account (authenticate through Accounts):"}, ComboBox{AssignTo: &c.account, Model: []string{"None — add a broadcaster account in Accounts"}, CurrentIndex: 0}, Label{Text: "Advertised world name:"}, LineEdit{AssignTo: &c.world}}})
+		overview = append(overview, GroupBox{Title: world.Name, Layout: VBox{}, Children: []Widget{TextLabel{AssignTo: &c.status, Text: "Disabled — load status to inspect configuration."}, CheckBox{AssignTo: &c.enabled, Text: "Enable Online Access"}, Label{Text: "Broadcaster account (authenticate through Accounts):"}, ComboBox{AssignTo: &c.account, Model: []string{"None — add a broadcaster account in Accounts"}, CurrentIndex: 0}, Label{Text: "Advertised world name:"}, LineEdit{AssignTo: &c.world}}})
 	}
 	overview = append(overview, PushButton{Text: "Save Online settings", OnClicked: p.save}, VSpacer{})
 	authorised := TabPage{Title: "Authorised Players", Layout: VBox{}, Children: []Widget{
-		TextLabel{Text: "Select an account already in Accounts, choose Creative, Survival, or both, then grant access. NetherNet automatically uses the appropriate broadcaster. Use gamertag resolution only for a new account."},
-		TableView{AssignTo: &p.players, Model: &p.playerModel, MinSize: Size{Height: 150}, StretchFactor: 1, LastColumnStretched: true, Columns: []TableViewColumn{{Title: "Gamertag", Width: 180}, {Title: "Stable XUID", Width: 180}, {Title: "Creative", Width: 85}, {Title: "Survival", Width: 85}, {Title: "Enforcement", Width: 300}}},
+		TextLabel{Text: "Select an account already in Accounts, choose the worlds they can join, then grant access. NetherNet automatically uses the appropriate broadcaster. Use gamertag resolution only for a new account."},
+		TableView{AssignTo: &p.players, Model: &p.playerModel, MinSize: Size{Height: 150}, StretchFactor: 1, LastColumnStretched: true, Columns: worldColumns([]TableViewColumn{{Title: "Gamertag", Width: 180}, {Title: "Stable XUID", Width: 180}}, a.cfg.Servers, 110, TableViewColumn{Title: "Enforcement", Width: 300})},
 		Label{Text: "Already-added Xbox account:"}, ComboBox{AssignTo: &p.knownAccount, Model: []string{"Select an authenticated account"}, CurrentIndex: 0},
-		Composite{Layout: HBox{}, Children: []Widget{CheckBox{AssignTo: &p.creative, Text: "Creative"}, CheckBox{AssignTo: &p.survival, Text: "Survival"}, PushButton{Text: "Grant selected account access", OnClicked: p.grantKnownAccount}, HSpacer{}}},
+		p.accessWorlds.controls(a.cfg.Servers), PushButton{Text: "Grant selected account access", OnClicked: p.grantKnownAccount},
 		Composite{Layout: HBox{}, Children: []Widget{PushButton{Text: "Update selected permissions", OnClicked: p.updatePlayer}, PushButton{Text: "Revoke selected access", OnClicked: p.revoke}, PushButton{Text: "Remove managed record", OnClicked: p.removePlayer}}},
 		Label{Text: "New gamertag (only if it is not already in Accounts):"}, LineEdit{AssignTo: &p.gamertag}, ComboBox{AssignTo: &p.lookupAccount, Model: []string{"Select a broadcaster for identity lookup"}, CurrentIndex: 0}, PushButton{Text: "Resolve and review new player...", OnClicked: p.resolve},
 	}}
 	connectivity := []Widget{TextLabel{Text: "Existing LAN entries stay local. Friends connections with unknown location use the authenticated gateway only with explicit consent below. A local device choosing Friends may use the Internet/hairpin route."}, Label{Text: "Public IPv4 or hostname for the authenticated gateway:"}, LineEdit{AssignTo: &p.publicHost}, Label{Text: "Preferred LAN adapter/interface (preference only; existing LAN configuration is unchanged):"}, LineEdit{AssignTo: &p.preferred}, Label{Text: "Explicit trusted local subnets (one per line; not proof of a joining client's location):"}, TextEdit{AssignTo: &p.subnets, MinSize: Size{Height: 60}, MaxSize: Size{Height: 100}}}
 	connectivity = append(connectivity, CheckBox{AssignTo: &p.allowUnknownFriendsRoute, Text: "Allow unknown-location Friends joins through the authenticated gateway (local Friends may use Internet routing)"})
-	for _, id := range []string{"creative", "survival"} {
-		connectivity = append(connectivity, Label{Text: strings.Title(id) + " gateway TCP + UDP port (0 = unset; firewall and router changes require a separate review):"}, NumberEdit{AssignTo: &p.cards[id].port, MinValue: 0, MaxValue: 65535, Decimals: 0})
+	for _, world := range a.cfg.Servers {
+		id := world.EffectiveID()
+		connectivity = append(connectivity, Label{Text: world.Name + " gateway TCP + UDP port (0 = unset; firewall and router changes require a separate review):"}, NumberEdit{AssignTo: &p.cards[id].port, MinValue: 0, MaxValue: 65535, Decimals: 0})
 	}
 	connectivity = append(connectivity, Composite{Layout: HBox{}, Children: []Widget{PushButton{Text: "Save connectivity settings", OnClicked: p.save}, PushButton{Text: "Inspect local networking", OnClicked: p.inspect}}}, TextEdit{AssignTo: &p.diagnostics, ReadOnly: true, MinSize: Size{Height: 150}, Text: "Router forwarding must not point at an unprotected BDS backend. This build does not open firewall ports, configure a router or verify external reachability. Secure ingress and protocol compatibility are required before forwarding can be planned."})
-	logs := TabPage{Title: "Logs", Layout: VBox{}, Children: []Widget{TextLabel{Text: "Configuration and policy events only. No connection, transfer or routing success is invented. No authentication secrets are logged."}, Composite{Layout: HBox{}, Children: []Widget{ComboBox{AssignTo: &p.serverFilter, Model: []string{"All servers", "creative", "survival"}, CurrentIndex: 0}, ComboBox{AssignTo: &p.typeFilter, Model: []string{"All event types", "settings", "authorization", "runtime"}, CurrentIndex: 0}, PushButton{Text: "Refresh logs", OnClicked: p.loadLogs}}}, TextEdit{AssignTo: &p.logs, ReadOnly: true, MinSize: Size{Height: 180}, StretchFactor: 1}}}
+	logs := TabPage{Title: "Logs", Layout: VBox{}, Children: []Widget{TextLabel{Text: "Configuration and policy events only. No connection, transfer or routing success is invented. No authentication secrets are logged."}, Composite{Layout: HBox{}, Children: []Widget{ComboBox{AssignTo: &p.serverFilter, Model: append([]string{"All servers"}, worldNames(a.cfg.Servers)...), CurrentIndex: 0}, ComboBox{AssignTo: &p.typeFilter, Model: []string{"All event types", "settings", "authorization", "runtime"}, CurrentIndex: 0}, PushButton{Text: "Refresh logs", OnClicked: p.loadLogs}}}, TextEdit{AssignTo: &p.logs, ReadOnly: true, MinSize: Size{Height: 180}, StretchFactor: 1}}}
 	return TabPage{Title: "Online", Layout: VBox{}, Children: []Widget{TextLabel{AssignTo: &p.message, Text: "Online defaults to disabled. Servers remains the only Minecraft lifecycle controller."}, TabWidget{AssignTo: &p.tabs, StretchFactor: 1, Pages: []TabPage{scrollableAdminPage(TabPage{Title: "Overview", Layout: VBox{}, Children: overview}), scrollableAdminPage(authorised), scrollableAdminPage(TabPage{Title: "Connectivity", Layout: VBox{}, Children: connectivity}), scrollableAdminPage(logs)}}}}
 }
 func (p *onlinePage) call(method string, params, out any, done func()) {
@@ -221,16 +226,7 @@ func (p *onlinePage) save() {
 	}
 	p.call("online.settings.save", map[string]any{"settings": settings}, nil, p.load)
 }
-func (p *onlinePage) permissions() []string {
-	var ids []string
-	if p.creative.Checked() {
-		ids = append(ids, "creative")
-	}
-	if p.survival.Checked() {
-		ids = append(ids, "survival")
-	}
-	return ids
-}
+func (p *onlinePage) permissions() []string { return p.accessWorlds.selected() }
 func (p *onlinePage) grantKnownAccount() {
 	i := p.knownAccount.CurrentIndex()
 	if i <= 0 || i > len(p.knownChoices) {
@@ -239,7 +235,7 @@ func (p *onlinePage) grantKnownAccount() {
 	}
 	servers := p.permissions()
 	if len(servers) == 0 {
-		p.message.SetText("Select Creative, Survival, or both.")
+		p.message.SetText("Select at least one world.")
 		return
 	}
 	p.call("online.players.grant_account", map[string]any{"account_id": p.knownChoices[i-1].ID, "servers": servers}, nil, p.load)
@@ -305,7 +301,7 @@ func (p *onlinePage) inspect() {
 func (p *onlinePage) loadLogs() {
 	server, kind := "", ""
 	if p.serverFilter.CurrentIndex() > 0 {
-		server = p.serverFilter.Text()
+		server = worldIDAt(p.a.cfg.Servers, p.serverFilter.CurrentIndex()-1)
 	}
 	if p.typeFilter.CurrentIndex() > 0 {
 		kind = p.typeFilter.Text()

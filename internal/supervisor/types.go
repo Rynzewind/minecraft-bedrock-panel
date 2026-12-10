@@ -21,6 +21,7 @@ const (
 )
 
 type Status struct {
+	Disabled       bool
 	ID, Name       string
 	Phase, Backend string
 	State          State

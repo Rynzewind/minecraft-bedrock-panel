@@ -176,7 +176,7 @@ func (a *adminWindow) monitorServerOperation(ctx context.Context, op serverOpera
 		case <-ticker.C:
 		}
 		// Saving settings and applying packs have no additional process readiness step.
-		if commandDone && (op.method == "packs.apply" || op.method == "settings.save") {
+		if commandDone && (op.method == "packs.apply" || op.method == "settings.save" || op.method == "server.set_enabled") {
 			return nil
 		}
 		query, qcancel := context.WithTimeout(ctx, 2*time.Second)

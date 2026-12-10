@@ -31,6 +31,9 @@ func (s *Service) Signaling(networkID uint64) nethernet.Signaling {
 }
 
 func (e *signalingEndpoint) Signal(ctx context.Context, signal *nethernet.Signal) error {
+	if !e.service.Available(e.networkID) {
+		return fmt.Errorf("world is disabled")
+	}
 	select {
 	case <-ctx.Done():
 		return context.Cause(ctx)
@@ -89,6 +92,9 @@ func (e *signalingEndpoint) notify(signal *nethernet.Signal) {
 }
 
 func (s *Service) dispatchMessage(senderID uint64, packet *netherdiscovery.MessagePacket) error {
+	if !s.Available(packet.RecipientID) {
+		return fmt.Errorf("world is disabled")
+	}
 	if packet.Data == "" || packet.Data == "Ping" {
 		return nil
 	}

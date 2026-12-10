@@ -7,6 +7,7 @@ import (
 	"net"
 	"nethernet-multi-server/internal/config"
 	"nethernet-multi-server/internal/networkconfig"
+	"nethernet-multi-server/internal/supervisor"
 	"os"
 	"path/filepath"
 	"time"
@@ -26,6 +27,9 @@ func configuredNetworkAvailable(cfg config.Config) error {
 		return fmt.Errorf("configured interface IP %s is absent", cfg.InterfaceIP)
 	}
 	for _, s := range cfg.Servers {
+		if s.Disabled {
+			continue
+		}
 		host, port, e := net.SplitHostPort(s.Backend)
 		if e != nil {
 			return e
@@ -49,16 +53,26 @@ func configuredNetworkAvailable(cfg config.Config) error {
 	}
 	return nil
 }
-func waitForManagedNetwork(ctx context.Context, cfg config.Config, out io.Writer) bool {
+func waitForManagedNetwork(ctx context.Context, cfg config.Config, out io.Writer, statuses ...func(string) supervisor.Status) bool {
 	for _, s := range cfg.Servers {
+		if s.Disabled {
+			continue
+		}
 		if s.Process == nil {
 			return true
 		}
 	}
 	probe := func() error {
-		e := configuredNetworkAvailable(cfg)
+		active := cfg
+		if len(statuses) > 0 {
+			active = runtimeWorldConfig(cfg, statuses[0])
+		}
+		e := configuredNetworkAvailable(active)
 		if e == nil {
-			for _, s := range cfg.Servers {
+			for _, s := range active.Servers {
+				if s.Disabled {
+					continue
+				}
 				dialer := net.Dialer{Timeout: time.Second, LocalAddr: &net.TCPAddr{IP: net.ParseIP(cfg.InterfaceIP)}}
 				c, err := dialer.DialContext(ctx, "tcp4", s.Backend)
 				if err != nil {
@@ -105,4 +119,14 @@ func stopAdvertisingOnDrift(cfg config.Config, closeAdvertising func()) bool {
 		return true
 	}
 	return false
+}
+
+func runtimeWorldConfig(cfg config.Config, status func(string) supervisor.Status) config.Config {
+	cfg.Servers = append([]config.Server(nil), cfg.Servers...)
+	if status != nil {
+		for i := range cfg.Servers {
+			cfg.Servers[i].Disabled = status(cfg.Servers[i].EffectiveID()).Disabled
+		}
+	}
+	return cfg
 }
