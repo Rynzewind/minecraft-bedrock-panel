@@ -1,3 +1,7 @@
+## 11 December 2026 — Creative world spawn
+
+Set the fresh Creative world's spawn to (-2234, 64, -5359) and spawn radius to 0. Verified the saved values after Creative returned to Ready. Survival kept its running process. Previous level.dat is retained under MultiServer/backups/creative-spawn-20261211-113628031.dat. The installer is unchanged.
+
 ## 11 December 2026 — Creative add-ons restored
 
 Copied the archived Creative world's behavior and resource pack selection files to the fresh Creative world. Verified both files matched the archive and Creative returned to Ready. The fresh map was retained and Survival kept its running process. This was a configuration-only change.
