@@ -1,3 +1,7 @@
+## 11 December 2026 — Creative add-ons restored
+
+Copied the archived Creative world's behavior and resource pack selection files to the fresh Creative world. Verified both files matched the archive and Creative returned to Ready. The fresh map was retained and Survival kept its running process. This was a configuration-only change.
+
 ## 11 December 2026 — Fresh Creative world
 
 Creative was stopped while empty. Its previous server folder was archived to Backup Snapshots/Creative Archive 20261211-110702573/Creative-before-reset.zip on G:. The archive contains the previous active world and its add-on selections. The Drive copy matched the local SHA-256, recorded beside the ZIP. The old active world is also retained under MultiServer/backups/creative-reset-20261211-110702573.
