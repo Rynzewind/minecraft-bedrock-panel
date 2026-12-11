@@ -1,3 +1,9 @@
+## 11 December 2026 — Fresh Creative world
+
+Creative was stopped while empty. Its previous server folder was archived to Backup Snapshots/Creative Archive 20261211-110702573/Creative-before-reset.zip on G:. The archive contains the previous active world and its add-on selections. The Drive copy matched the local SHA-256, recorded beside the ZIP. The old active world is also retained under MultiServer/backups/creative-reset-20261211-110702573.
+
+Bedrock generated a fresh Creative world at the original active path. Creative reported running and ready. Survival retained its existing process. Test was stopped. This was a world data change, so the installed software and installer did not change.
+
 ## 10 December 2026 — Test world controls and scheduled backups
 
 World selectors and add-on assignments use the configured world list, including Test. In Servers, select an empty world and choose **Disable world** to stop it and hide it from discovery. The toggle keeps its world data, add-ons, and settings and creates no backup. **Enable world** starts that same saved world. Test stays LAN only under the existing Online settings.
