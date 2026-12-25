@@ -1,3 +1,13 @@
+## 25 December 2026 — Survival performance and Switch 2 downloads
+
+User reported the in-game slow-server warning, lag, and Olive's continuing full resource-pack download on every rejoin. Read-only checks found Survival running with two players, Creative empty, Test disabled/stopped, about 5.1 GB of 15.9 GB RAM free. Survival view-distance was 20 and tick-distance 4. A short CPU sample showed substantial Survival work; this is not a tick-time profile or proof of the root cause. No add-ons were removed or changed.
+
+At the user's request, saved Survival view-distance=12 through server.settings.save; tick-distance remains 4. No occupied-world restart was performed. A hidden one-time workspace helper work/wait-survival-view12.ps1 waits for empty/Ready Survival, then uses server.set_enabled false/true so the existing serialized native-player and helper-lease safety gates refuse an occupied or joining world. Only Survival is targeted. It verifies Running/Ready/PID and the new startup view-distance in the log. If another restart already applies 12 it exits without a duplicate restart. Status is in work/survival-view12-result.json. At the last check it was waiting with two players still connected; do not claim the change is active until that result says complete. Watcher PID at launch 7976; do not rely on that PID after a reboot. This is a one-time running helper, not a boot-persistent task.
+
+Repeated compilation of the first 14 Creative resource packs yielded stable UUID/version/size/checksum. The audit was stopped before completing the remaining packs and Survival to avoid prolonged extra CPU work. This does not establish full client-cache correctness. Switch 2 recurring downloads remain unresolved. Next ask Olive to inspect Minecraft Settings > Storage > Cached Data after leaving a successfully downloaded server session; determine whether server packs are present and retained across immediate rejoin. Do not delete console save data, remove protected packs, or weaken required-pack/authentication settings. Evaluate lag again after view distance 12 is active before changing other settings or profiling add-on scripts.
+
+Configuration-only change: application binaries and installer unchanged. Preserve existing release. Other worlds remained running/stopped as before.
+
 ## 11 December 2026 — Creative world spawn
 
 Set the fresh Creative world's spawn to (-2234, 64, -5359) and spawn radius to 0. Verified the saved values after Creative returned to Ready. Survival kept its running process. Previous level.dat is retained under MultiServer/backups/creative-spawn-20261211-113628031.dat. The installer is unchanged.
