@@ -85,6 +85,7 @@ func StartListeners(ctx context.Context, service *lan.Service, servers []config.
 			ErrorLog:             targetLog,
 			Allow:                lanWorldAdmission(service, networkID),
 			TexturePacksRequired: texturePacksRequired(server),
+			ResourcePackDelivery: resourcePackDelivery(server),
 			FetchResourcePacks: func(_ login.IdentityData, _ login.ClientData, current []*resource.Pack) []*resource.Pack {
 				packs, loadErr := activeResourcePacks(server)
 				if loadErr != nil {

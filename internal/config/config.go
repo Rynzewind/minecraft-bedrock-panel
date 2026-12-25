@@ -39,23 +39,25 @@ type Config struct {
 }
 
 type Server struct {
-	Disabled              bool     `json:"disabled,omitempty"`
-	ID                    string   `json:"id,omitempty"`
-	Process               *Process `json:"process,omitempty"`
-	Name                  string   `json:"name"`
-	Subtitle              string   `json:"subtitle,omitempty"`
-	LevelName             string   `json:"level_name"`
-	Backend               string   `json:"backend"`
-	NetworkID             string   `json:"network_id"`
-	Protocol              int32    `json:"protocol"`
-	Version               string   `json:"version"`
-	GameType              string   `json:"game_type"`
-	PlayerCount           int32    `json:"player_count"`
-	MaxPlayerCount        int32    `json:"max_player_count"`
-	AcceptsOnlineAuth     bool     `json:"accepts_online_auth"`
-	AcceptsSelfSignedAuth bool     `json:"accepts_self_signed_auth"`
-	Nonce                 string   `json:"nonce,omitempty"`
-	ConnectionType        int32    `json:"connection_type"`
+	// ResourcePackChunkDelayMS optionally tunes bounded download pacing per world. Zero retains the conservative library default.
+	ResourcePackChunkDelayMS int      `json:"resource_pack_chunk_delay_ms,omitempty"`
+	Disabled                 bool     `json:"disabled,omitempty"`
+	ID                       string   `json:"id,omitempty"`
+	Process                  *Process `json:"process,omitempty"`
+	Name                     string   `json:"name"`
+	Subtitle                 string   `json:"subtitle,omitempty"`
+	LevelName                string   `json:"level_name"`
+	Backend                  string   `json:"backend"`
+	NetworkID                string   `json:"network_id"`
+	Protocol                 int32    `json:"protocol"`
+	Version                  string   `json:"version"`
+	GameType                 string   `json:"game_type"`
+	PlayerCount              int32    `json:"player_count"`
+	MaxPlayerCount           int32    `json:"max_player_count"`
+	AcceptsOnlineAuth        bool     `json:"accepts_online_auth"`
+	AcceptsSelfSignedAuth    bool     `json:"accepts_self_signed_auth"`
+	Nonce                    string   `json:"nonce,omitempty"`
+	ConnectionType           int32    `json:"connection_type"`
 }
 
 type Process struct {
@@ -125,6 +127,9 @@ func (c Config) Validate() error {
 	seenIDs := make(map[string]int, len(c.Servers))
 	for i, server := range c.Servers {
 		prefix := fmt.Sprintf("servers[%d]", i)
+		if server.ResourcePackChunkDelayMS != 0 && (server.ResourcePackChunkDelayMS < 100 || server.ResourcePackChunkDelayMS > 1000) {
+			return fmt.Errorf("%s.resource_pack_chunk_delay_ms must be zero or 100 through 1000", prefix)
+		}
 		if strings.TrimSpace(server.Name) == "" {
 			return fmt.Errorf("%s.name must not be empty", prefix)
 		}

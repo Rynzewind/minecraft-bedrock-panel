@@ -111,6 +111,7 @@ func StartRemoteGateway(ctx context.Context, bindAddress string, opts RemoteGate
 	listenConfig.ErrorLog = safeGatewayProtocolLog(logger)
 	listenConfig.StatusProvider = remoteGatewayStatus{server: opts.Server}
 	listenConfig.TexturePacksRequired = texturePacksRequired(opts.Server)
+	listenConfig.ResourcePackDelivery = resourcePackDelivery(opts.Server)
 	listenConfig.FetchResourcePacks = func(_ login.IdentityData, _ login.ClientData, current []*resource.Pack) []*resource.Pack {
 		packs, err := activeResourcePacks(opts.Server)
 		if err != nil {
