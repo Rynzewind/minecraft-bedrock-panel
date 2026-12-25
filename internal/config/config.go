@@ -39,6 +39,8 @@ type Config struct {
 }
 
 type Server struct {
+	// ResourcePackChunkSizeKiB allows bounded per-world chunk sizes; zero retains 128 KiB.
+	ResourcePackChunkSizeKiB int `json:"resource_pack_chunk_size_kib,omitempty"`
 	// ResourcePackChunkDelayMS optionally tunes bounded download pacing per world. Zero retains the conservative library default.
 	ResourcePackChunkDelayMS int      `json:"resource_pack_chunk_delay_ms,omitempty"`
 	Disabled                 bool     `json:"disabled,omitempty"`
@@ -127,8 +129,13 @@ func (c Config) Validate() error {
 	seenIDs := make(map[string]int, len(c.Servers))
 	for i, server := range c.Servers {
 		prefix := fmt.Sprintf("servers[%d]", i)
-		if server.ResourcePackChunkDelayMS != 0 && (server.ResourcePackChunkDelayMS < 100 || server.ResourcePackChunkDelayMS > 1000) {
-			return fmt.Errorf("%s.resource_pack_chunk_delay_ms must be zero or 100 through 1000", prefix)
+		switch server.ResourcePackChunkSizeKiB {
+		case 0, 128, 256, 512:
+		default:
+			return fmt.Errorf("%s.resource_pack_chunk_size_kib must be zero,128,256 or512", prefix)
+		}
+		if server.ResourcePackChunkDelayMS != -1 && server.ResourcePackChunkDelayMS != 0 && (server.ResourcePackChunkDelayMS < 100 || server.ResourcePackChunkDelayMS > 1000) {
+			return fmt.Errorf("%s.resource_pack_chunk_delay_ms must be -1 (unpaced), zero (default), or 100 through 1000", prefix)
 		}
 		if strings.TrimSpace(server.Name) == "" {
 			return fmt.Errorf("%s.name must not be empty", prefix)

@@ -5,7 +5,7 @@ $BuildDirectory=[IO.Path]::GetFullPath($BuildDirectory);$OutputExe=[IO.Path]::Ge
 & (Join-Path $PSScriptRoot 'build-single-file-setup.ps1') -ReleaseZip $ReleaseZip -BuildDirectory $BuildDirectory -OutputExe $OutputExe
 & (Join-Path $PSScriptRoot 'tests/single-file-package-harness.ps1') -SetupExe $OutputExe -ReleaseZip $ReleaseZip -ScratchDirectory (Join-Path $BuildDirectory ('test-'+[guid]::NewGuid().ToString('N')))
 $expected=(Get-FileHash -LiteralPath $OutputExe).Hash
-$platform=Get-ChildItem 'C:\ProgramData\Microsoft\Windows Defender\Platform' -Directory|Sort-Object Name -Descending|Select-Object -First 1
+$platform=Get-ChildItem 'C:\ProgramData\Microsoft\Windows Defender\Platform' -Directory|Where-Object {Test-Path -LiteralPath (Join-Path $_.FullName 'MpCmdRun.exe')}|Sort-Object Name -Descending|Select-Object -First 1
 $scan=& (Join-Path $platform.FullName 'MpCmdRun.exe') -Scan -ScanType 3 -File $OutputExe
 $scan|Set-Content -LiteralPath (Join-Path (Split-Path $OutputExe -Parent) 'Defender-Scan.txt')
 if($LASTEXITCODE -ne 0 -or -not($scan -match 'found no threats')){throw 'Installer Defender scan did not pass.'}

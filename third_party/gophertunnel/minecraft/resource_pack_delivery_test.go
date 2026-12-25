@@ -42,10 +42,12 @@ func TestPacedResourceTransferIntegrityAndCancellation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, delay := range []time.Duration{200 * time.Millisecond, 100 * time.Millisecond} {
+	for _, profile := range []ResourcePackDeliveryConfig{{ChunkSize: 128 * 1024, ChunkSendDelay: 200 * time.Millisecond}, {ChunkSize: 128 * 1024, ChunkSendDelay: 100 * time.Millisecond}, {ChunkSize: 256 * 1024, ChunkSendDelay: 100 * time.Millisecond}, {ChunkSize: 512 * 1024, ChunkSendDelay: 100 * time.Millisecond}, {ChunkSize: 128 * 1024, ChunkSendDelay: -time.Millisecond}} {
+		profile = profile.normalized()
+		delay := profile.ChunkSendDelay
 		conn := newConn(packSink{}, nil, slog.New(slog.NewTextHandler(io.Discard, nil)), DefaultProtocol, 0, true)
-		conn.resourcePackDelivery = ResourcePackDeliveryConfig{ChunkSize: 128 * 1024, ChunkSendDelay: delay}
-		conn.packQueue = &resourcePackQueue{packs: []*resource.Pack{pack}, chunkSize: 128 * 1024}
+		conn.resourcePackDelivery = profile
+		conn.packQueue = &resourcePackQueue{packs: []*resource.Pack{pack}, chunkSize: profile.ChunkSize}
 		id := pack.UUID().String() + "_" + pack.Version()
 		if err := conn.packQueue.Request([]string{id}); err != nil {
 			t.Fatal(err)
@@ -77,10 +79,14 @@ func TestPacedResourceTransferIntegrityAndCancellation(t *testing.T) {
 		if sha256.Sum256(received.Bytes()) != pack.Checksum() {
 			t.Fatal("pack checksum changed")
 		}
-		t.Logf("delay=%v chunks=%d bytes=%d elapsed=%v", delay, chunks, received.Len(), time.Since(start))
+		t.Logf("chunk_size=%d delay=%v chunks=%d bytes=%d elapsed=%v", profile.ChunkSize, delay, chunks, received.Len(), time.Since(start))
 		conn.cancelFunc(context.Canceled)
-		if err := waitResourcePackChunkSendDelay(conn.ctx, delay); !errors.Is(err, context.Canceled) {
-			t.Fatal("cancelled download did not stop", err)
+		if delay > 0 {
+			if err := waitResourcePackChunkSendDelay(conn.ctx, delay); !errors.Is(err, context.Canceled) {
+				t.Fatal("cancelled download did not stop", err)
+			}
+		} else if err := conn.WritePacket(&packet.ResourcePackChunkData{}); err == nil {
+			t.Fatal("unpaced delivery bypassed cancellation")
 		}
 	}
 }
