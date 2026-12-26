@@ -14,7 +14,12 @@ type migrationJobs interface {
 	Cancel(string) error
 }
 
-func (c *Controller) SetMigration(m migrationJobs) { c.migration = m }
+func (c *Controller) SetMigration(m migrationJobs) {
+	c.migration = m
+	if manager, ok := m.(*migration.Manager); ok {
+		manager.SetEmptyReservation(c.reserveEmptyWorlds)
+	}
+}
 func migrationReadMethod(method string) bool {
 	if method == "server.achievements.get" {
 		return true
@@ -37,7 +42,7 @@ func (c *Controller) handleMigration(ctx context.Context, method string, raw jso
 		}
 		var id string
 		var e error
-		if p.IncludeAddons != nil || p.Kind != "" {
+		if p.IncludeAddons != nil || p.Kind != "" || p.EmptyOnly {
 			withOptions, ok := c.migration.(interface {
 				StartWithOptions(context.Context, string, migration.SnapshotOptions) (string, error)
 			})
@@ -48,7 +53,7 @@ func (c *Controller) handleMigration(ctx context.Context, method string, raw jso
 			if p.IncludeAddons != nil {
 				include = *p.IncludeAddons
 			}
-			id, e = withOptions.StartWithOptions(ctx, p.OutputDirectory, migration.SnapshotOptions{IncludeAddons: include, Kind: p.Kind})
+			id, e = withOptions.StartWithOptions(ctx, p.OutputDirectory, migration.SnapshotOptions{IncludeAddons: include, Kind: p.Kind, EmptyOnly: p.EmptyOnly})
 		} else {
 			id, e = c.migration.Start(ctx, p.OutputDirectory)
 		}

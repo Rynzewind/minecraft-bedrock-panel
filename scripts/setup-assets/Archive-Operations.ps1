@@ -17,7 +17,7 @@ function Open-NNSnapshot([string]$ArchivePath){
   if($zip.Entries.Count -gt 300001){throw 'Too many snapshot entries.'}
   $entries=[Collections.Generic.Dictionary[string,object]]::new([StringComparer]::OrdinalIgnoreCase);[long]$total=0
   foreach($entry in $zip.Entries){Assert-NNArchiveName $entry.FullName;if($entries.ContainsKey($entry.FullName)){throw 'Duplicate snapshot path.'};$mode=([long]$entry.ExternalAttributes -shr 16) -band 0xf000;if(($mode -ne 0 -and $mode -ne 0x8000) -or ($entry.ExternalAttributes -band 0x400)){throw 'Snapshot links and nonregular files are not allowed.'};$total+=$entry.Length;if($entry.Length -lt 0 -or $total -gt 1TB){throw 'Snapshot expansion limit exceeded.'};$entries.Add($entry.FullName,$entry)}
-  if(-not $entries.ContainsKey('manifest.json') -or $entries['manifest.json'].FullName -cne 'manifest.json' -or $entries['manifest.json'].Length -gt 16MB){throw 'Missing or oversized snapshot manifest.'}
+  if(-not $entries.ContainsKey('manifest.json') -or $entries['manifest.json'].FullName -cne 'manifest.json' -or $entries['manifest.json'].Length -gt 512MB){throw 'Missing or oversized snapshot manifest.'}
   $memory=[IO.MemoryStream]::new();$stream=$entries['manifest.json'].Open();try{Copy-NNCheckedStream $stream $memory $entries['manifest.json'].Length ''; $manifest=([Text.UTF8Encoding]::new($false,$true)).GetString($memory.ToArray())|ConvertFrom-Json}finally{$stream.Dispose();$memory.Dispose()}
   if($manifest.format_version -ne 1 -or [string]$manifest.source_root -notmatch '^(?:[A-Za-z]:[\\/]|\\\\[^\\]+\\[^\\]+\\)'){throw 'Unsupported snapshot format/source root.'}
   if(@($manifest.files).Count+1 -ne $entries.Count){throw 'Manifest does not describe every snapshot payload.'}
@@ -116,4 +116,3 @@ function Prepare-NNNetworkConfiguration([string]$Root,$Network){
  $result=@([pscustomobject]@{relative_path='MultiServer/config.json';original_sha256=$originalConfigHash;content=($cfg|ConvertTo-Json -Depth 100)})+@($changes.ToArray())
  return [pscustomobject]@{network=$Network;configuration=$result}
 }
-

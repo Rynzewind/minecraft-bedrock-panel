@@ -7,6 +7,7 @@ import "strings"
 type SnapshotOptions struct {
 	IncludeAddons bool
 	Kind          string
+	EmptyOnly     bool
 }
 
 func filterAddonLibrary(files []FileEntry, include bool) []FileEntry {

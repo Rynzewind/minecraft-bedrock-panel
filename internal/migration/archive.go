@@ -27,6 +27,10 @@ func (r contextReader) Read(p []byte) (int, error) {
 }
 
 func WriteArchive(ctx context.Context, root, out string, m Manifest) (err error) {
+	b, err := encodeManifest(m)
+	if err != nil {
+		return err
+	}
 	f, err := os.OpenFile(out, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
 	if err != nil {
 		return err
@@ -86,13 +90,6 @@ func WriteArchive(ctx context.Context, root, out string, m Manifest) (err error)
 		if n != entry.Size || !strings.EqualFold(hex.EncodeToString(h.Sum(nil)), entry.SHA256) {
 			return errors.New("payload changed during archive creation")
 		}
-	}
-	b, err := json.MarshalIndent(m, "", "  ")
-	if err != nil {
-		return err
-	}
-	if len(b) > maxManifest {
-		return errors.New("manifest too large")
 	}
 	w, err := z.Create("manifest.json")
 	if err != nil {

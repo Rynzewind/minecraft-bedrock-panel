@@ -5,6 +5,7 @@ import "encoding/json"
 const MaxFrameSize = 1 << 20
 
 type MigrationStartParams struct {
+	EmptyOnly       bool   `json:"empty_only,omitempty"`
 	Kind            string `json:"kind,omitempty"`
 	IncludeAddons   *bool  `json:"include_addons,omitempty"`
 	OutputDirectory string `json:"output_directory"`

@@ -40,14 +40,20 @@ type JobStatus struct {
 	OutputDirectory string    `json:"output_directory,omitempty"`
 }
 type Manager struct {
-	warningWait func(context.Context, time.Duration) error
-	mu          sync.Mutex
-	root        string
-	supervisor  Supervisor
-	export      func() ([]byte, error)
-	job         JobStatus
-	cancel      context.CancelFunc
-	busy        bool
+	reserveEmpty func([]supervisor.Status) (func(), error)
+	warningWait  func(context.Context, time.Duration) error
+	mu           sync.Mutex
+	root         string
+	supervisor   Supervisor
+	export       func() ([]byte, error)
+	job          JobStatus
+	cancel       context.CancelFunc
+	busy         bool
+}
+
+// SetEmptyReservation is configured before the manager is exposed to requests.
+func (m *Manager) SetEmptyReservation(reserve func([]supervisor.Status) (func(), error)) {
+	m.reserveEmpty = reserve
 }
 
 func NewManager(root string, s Supervisor, export func() ([]byte, error)) *Manager {
@@ -201,12 +207,19 @@ func (m *Manager) capture(ctx context.Context, output string, options SnapshotOp
 	var stage, partial string
 	var captureErr, restartErr error
 	var running []string
+	var releaseEmpty func()
 	recovered := false
 	recoverServers := func() {
 		if recovered {
 			return
 		}
 		recovered = true
+		defer func() {
+			if releaseEmpty != nil {
+				releaseEmpty()
+				releaseEmpty = nil
+			}
+		}()
 		if len(running) > 0 {
 			m.phase("restarting", 65)
 		}
@@ -292,6 +305,10 @@ func (m *Manager) capture(ctx context.Context, output string, options SnapshotOp
 		captureErr = e
 		return
 	}
+	if e = preflightInventoryManifest(files, m.root); e != nil {
+		captureErr = e
+		return
+	}
 	if e = os.MkdirAll(output, 0700); e != nil {
 		captureErr = e
 		return
@@ -340,6 +357,28 @@ func (m *Manager) capture(ctx context.Context, output string, options SnapshotOp
 		}
 	}
 	m.phase("stopping", 10)
+	if options.EmptyOnly {
+		var states []supervisor.Status
+		for _, s := range m.supervisor.Statuses() {
+			if scope.ids[s.ID] {
+				continue
+			}
+			if s.Players != 0 {
+				captureErr = errors.New("players are connected; empty-only snapshot postponed")
+				return
+			}
+			states = append(states, s)
+		}
+		if m.reserveEmpty == nil {
+			captureErr = errors.New("empty-only snapshot admission protection unavailable")
+			return
+		}
+		releaseEmpty, e = m.reserveEmpty(states)
+		if e != nil {
+			captureErr = e
+			return
+		}
+	}
 	for _, s := range m.supervisor.Statuses() {
 		if scope.ids[s.ID] {
 			continue
@@ -356,7 +395,19 @@ func (m *Manager) capture(ctx context.Context, output string, options SnapshotOp
 	m.saveLocked()
 	m.mu.Unlock()
 	for _, id := range running {
-		if e = m.supervisor.Stop(ctx, id); e != nil {
+		if options.EmptyOnly {
+			stop, ok := m.supervisor.(interface {
+				StopIfEmpty(context.Context, string) error
+			})
+			if !ok {
+				captureErr = errors.New("empty-only stop unavailable")
+				return
+			}
+			e = stop.StopIfEmpty(ctx, id)
+		} else {
+			e = m.supervisor.Stop(ctx, id)
+		}
+		if e != nil {
 			captureErr = e
 			return
 		}

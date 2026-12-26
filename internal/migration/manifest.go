@@ -4,6 +4,7 @@ package migration
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -15,7 +16,9 @@ import (
 )
 
 const FormatVersion = 1
-const maxManifest = 16 << 20
+
+// Keep this bounded limit aligned with the Windows restore reader.
+const maxManifest = 512 << 20
 const maxFiles = 300000
 const maxExpanded uint64 = 1 << 40 // 1 TiB, independent of compressed input size.
 
@@ -106,4 +109,42 @@ func checkHash(f FileEntry) error {
 		return fmt.Errorf("invalid file checksum: %s", f.Path)
 	}
 	return safeName(f.Path)
+}
+
+// encodeManifest validates the metadata budget before any payload is archived.
+func encodeManifest(m Manifest) ([]byte, error) {
+	if len(m.Files) > maxFiles {
+		return nil, fmt.Errorf("too many snapshot payload files: %d (maximum %d)", len(m.Files), maxFiles)
+	}
+	b, err := json.Marshal(m)
+	if err != nil {
+		return nil, err
+	}
+	if len(b) > maxManifest {
+		return nil, fmt.Errorf("snapshot manifest too large: %d bytes (maximum %d)", len(b), maxManifest)
+	}
+	return b, nil
+}
+
+// Size-only inventory has no hashes yet. Budget their full lengths and the
+// portable account entry, leaving 1 MiB for job/component/omission metadata.
+// This runs before worlds are interrupted; final encoding checks the exact cap.
+func preflightInventoryManifest(files []FileEntry, root string) error {
+	if len(files) >= maxFiles {
+		return fmt.Errorf("too many snapshot payload files including portable account metadata")
+	}
+	sized := append(make([]FileEntry, 0, len(files)+1), files...)
+	placeholder := strings.Repeat("0", 64)
+	for i := range sized {
+		sized[i].SHA256 = placeholder
+	}
+	sized = append(sized, FileEntry{Path: "accounts-migration.json", Size: 1<<63 - 1, SHA256: placeholder})
+	b, err := encodeManifest(Manifest{FormatVersion: FormatVersion, SourceRoot: root, Files: sized})
+	if err != nil {
+		return err
+	}
+	if len(b) > maxManifest-(1<<20) {
+		return fmt.Errorf("snapshot inventory manifest exceeds metadata budget; no worlds have been stopped")
+	}
+	return nil
 }
