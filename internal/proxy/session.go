@@ -91,7 +91,8 @@ func serveSession(parent context.Context, target Target, inbound *minecraft.Conn
 		defer func() { recorder.Disconnected(historyID, disconnectReason) }()
 	}
 	dialCtx, dialCancel := backendDialContext(ctx)
-	upstream, err := dialer.Dial(dialCtx, target.BackendURL, inbound, lease.TokenSource)
+	sessionLog.Info("backend login starting")
+	upstream, err := backend.DialWithOptions(dialCtx, dialer, target.BackendURL, inbound, lease.TokenSource, backend.DialOptions{ReuseFrontendPacks: target.ReuseFrontendResourcePacks})
 	dialCancel()
 	if err != nil {
 		disconnectReason = "backend connection failed: " + err.Error()
@@ -108,8 +109,20 @@ func serveSession(parent context.Context, target Target, inbound *minecraft.Conn
 		"education_features_enabled", gameData.EducationFeaturesEnabled)
 
 	ready := make(chan error, 2)
-	go func() { ready <- inbound.StartGame(gameData) }()
-	go func() { ready <- upstream.DoSpawn() }()
+	go func() {
+		err := inbound.StartGame(gameData)
+		if err == nil {
+			sessionLog.Info("frontend spawn completed")
+		}
+		ready <- err
+	}()
+	go func() {
+		err := upstream.DoSpawn()
+		if err == nil {
+			sessionLog.Info("backend spawn completed")
+		}
+		ready <- err
+	}()
 	for range 2 {
 		if err := <-ready; err != nil {
 			disconnectReason = "session startup failed: " + err.Error()

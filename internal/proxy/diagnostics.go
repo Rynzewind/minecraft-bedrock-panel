@@ -46,6 +46,20 @@ func (h connectionDiagnosticHandler) Handle(ctx context.Context, r slog.Record) 
 		return true
 	})
 	switch {
+	case r.Message == "backend login starting":
+		stage = "backend_login_start"
+	case r.Message == "backend connected":
+		stage = "backend_login_complete"
+	case r.Message == "backend resource pack reused from frontend":
+		stage = "backend_pack_reuse"
+	case r.Message == "backend resource pack download required":
+		stage = "backend_pack_download"
+	case r.Message == "frontend spawn completed":
+		stage = "frontend_spawn_complete"
+	case r.Message == "backend spawn completed":
+		stage = "backend_spawn_complete"
+	case r.Message == "Minecraft relay started":
+		stage = "world_relay_ready"
 	case r.Message == "transport library event":
 		stage = "transport_library"
 	case r.Message == "connection is closing with a cause":

@@ -39,6 +39,8 @@ type Config struct {
 }
 
 type Server struct {
+	// ReuseFrontendResourcePacks avoids duplicate backend transfers only for packs already offered by this world listener.
+	ReuseFrontendResourcePacks bool `json:"reuse_frontend_resource_packs,omitempty"`
 	// ResourcePackChunkSizeKiB allows bounded per-world chunk sizes; zero retains 128 KiB.
 	ResourcePackChunkSizeKiB int `json:"resource_pack_chunk_size_kib,omitempty"`
 	// ResourcePackChunkDelayMS optionally tunes bounded download pacing per world. Zero retains the conservative library default.

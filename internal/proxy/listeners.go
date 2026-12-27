@@ -25,16 +25,17 @@ import (
 )
 
 type Target struct {
-	ServerID    string
-	Name        string
-	BackendURL  string
-	NetworkID   uint64
-	Fingerprint string
-	Listener    *minecraft.Listener
+	ReuseFrontendResourcePacks bool
+	ServerID                   string
+	Name                       string
+	BackendURL                 string
+	NetworkID                  uint64
+	Fingerprint                string
+	Listener                   *minecraft.Listener
 }
 
 func targetMetadata(server config.Server, networkID uint64) Target {
-	return Target{ServerID: server.EffectiveID(), Name: server.Name, BackendURL: server.BackendURL(), NetworkID: networkID}
+	return Target{ServerID: server.EffectiveID(), Name: server.Name, BackendURL: server.BackendURL(), NetworkID: networkID, ReuseFrontendResourcePacks: server.ReuseFrontendResourcePacks}
 }
 
 func ObserveAccepted(ctx context.Context, targets []Target, log *slog.Logger) {

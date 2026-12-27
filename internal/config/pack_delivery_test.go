@@ -35,3 +35,13 @@ func TestPackChunkSizeBounds(t *testing.T) {
 		}
 	}
 }
+func TestFrontendPackReuseDefaultsOff(t *testing.T) {
+	c := validConfig()
+	if c.Servers[0].ReuseFrontendResourcePacks {
+		t.Fatal("reuse must default off")
+	}
+	c.Servers[0].ReuseFrontendResourcePacks = true
+	if err := c.Validate(); err != nil {
+		t.Fatal(err)
+	}
+}

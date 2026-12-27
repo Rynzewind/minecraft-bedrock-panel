@@ -107,3 +107,11 @@ func TestNetherNetListenersUseIPv4UDPCandidatesOnly(t *testing.T) {
 		t.Fatalf("network types = %v; want [UDP4]", got)
 	}
 }
+func TestBackendPackReuseIsScopedToOptedInWorld(t *testing.T) {
+	if targetMetadata(config.Server{Name: "normal"}, 1).ReuseFrontendResourcePacks {
+		t.Fatal("normal world enabled reuse")
+	}
+	if !targetMetadata(config.Server{Name: "trial", ReuseFrontendResourcePacks: true}, 2).ReuseFrontendResourcePacks {
+		t.Fatal("trial lost reuse policy")
+	}
+}
