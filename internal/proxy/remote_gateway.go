@@ -124,7 +124,7 @@ func StartRemoteGateway(ctx context.Context, bindAddress string, opts RemoteGate
 	if err != nil {
 		return nil, fmt.Errorf("start authenticated remote gateway: %w", err)
 	}
-	target := Target{ServerID: opts.Server.EffectiveID(), Name: opts.Server.Name, BackendURL: opts.Server.BackendURL(), Listener: listener.authenticatedGatewayListener.Listener}
+	target := remoteGatewayTarget(opts.Server, listener.authenticatedGatewayListener.Listener)
 	run := func(sessionCtx context.Context, raw remoteGatewayConnection) {
 		inbound := raw.(*minecraft.Conn)
 		xuid := inbound.IdentityData().XUID
@@ -132,6 +132,12 @@ func StartRemoteGateway(ctx context.Context, bindAddress string, opts RemoteGate
 		serveSession(sessionCtx, target, inbound, remoteGatewayDialer{base: opts.Dialer, allowed: gate}, remoteGatewayLeaser{base: opts.Leaser, allowed: gate}, opts.Recorder, logger)
 	}
 	return newRemoteGateway(ctx, listener, opts.Authorize, run, logger), nil
+}
+
+func remoteGatewayTarget(server config.Server, listener *minecraft.Listener) Target {
+	target := targetMetadata(server, 0)
+	target.Listener = listener
+	return target
 }
 
 type remoteGatewayStatus struct{ server config.Server }
@@ -315,10 +321,14 @@ type remoteGatewayDialer struct {
 }
 
 func (d remoteGatewayDialer) Dial(ctx context.Context, url string, inbound *minecraft.Conn, tokens oauth2.TokenSource) (*minecraft.Conn, error) {
+	return d.DialWithOptions(ctx, url, inbound, tokens, backend.DialOptions{})
+}
+
+func (d remoteGatewayDialer) DialWithOptions(ctx context.Context, url string, inbound *minecraft.Conn, tokens oauth2.TokenSource, options backend.DialOptions) (*minecraft.Conn, error) {
 	if ctx.Err() != nil || !d.allowed() {
 		return nil, errors.New("remote access is not authorised")
 	}
-	conn, err := d.base.Dial(ctx, url, inbound, tokens)
+	conn, err := backend.DialWithOptions(ctx, d.base, url, inbound, tokens, options)
 	if err != nil {
 		return nil, err
 	}
