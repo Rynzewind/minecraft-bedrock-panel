@@ -1,0 +1,32 @@
+{
+  "format_version": 2,
+  "header": {
+    "name": "Wayfarer's Atlas Graphics",
+    "description": "Illustrated terrain tiles and the Atlas inventory icon",
+    "uuid": "ca681205-347f-44cc-b748-d269d7cb9b90",
+    "version": [
+      1,
+      0,
+      70
+    ],
+    "min_engine_version": [
+      1,
+      26,
+      70
+    ]
+  },
+  "modules": [
+    {
+      "type": "resources",
+      "uuid": "2e0e5830-b50d-42a7-8d09-28a58c7daa98",
+      "version": [
+        1,
+        0,
+        70
+      ]
+    }
+  ],
+  "capabilities": [
+    "pbr"
+  ]
+}

@@ -1,0 +1,54 @@
+{
+  "format_version": 2,
+  "header": {
+    "name": "Wayfarer's Atlas",
+    "description": "Personal Overworld mapping",
+    "uuid": "22cf31bd-3e4b-4ccb-b743-45bfb9980345",
+    "version": [
+      1,
+      0,
+      70
+    ],
+    "min_engine_version": [
+      1,
+      26,
+      70
+    ]
+  },
+  "modules": [
+    {
+      "type": "data",
+      "uuid": "d14e1b52-47ec-41fb-a121-144131a2f426",
+      "version": [
+        1,
+        0,
+        70
+      ]
+    },
+    {
+      "type": "script",
+      "language": "javascript",
+      "entry": "scripts/main.js",
+      "uuid": "317a5289-2273-4221-bc7b-52b769db739a",
+      "version": [
+        1,
+        0,
+        70
+      ]
+    }
+  ],
+  "dependencies": [
+    {
+      "uuid": "ca681205-347f-44cc-b748-d269d7cb9b90",
+      "version": [
+        1,
+        0,
+        70
+      ]
+    },
+    {
+      "module_name": "@minecraft/server",
+      "version": "2.12.0"
+    }
+  ]
+}

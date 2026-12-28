@@ -1,0 +1,32 @@
+{
+  "format_version": 2,
+  "header": {
+    "name": "Runefount Resources",
+    "description": "Spellcraft, Source engineering, and magical travel",
+    "uuid": "fc900d59-f9b9-5f0f-ba83-651421962c0b",
+    "version": [
+      1,
+      1,
+      5
+    ],
+    "min_engine_version": [
+      1,
+      21,
+      130
+    ]
+  },
+  "modules": [
+    {
+      "type": "resources",
+      "uuid": "225834d4-ea5b-58ed-a84a-3e631d7e7dad",
+      "version": [
+        1,
+        1,
+        5
+      ]
+    }
+  ],
+  "capabilities": [
+    "pbr"
+  ]
+}

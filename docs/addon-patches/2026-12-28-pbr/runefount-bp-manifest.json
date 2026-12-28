@@ -1,0 +1,58 @@
+{
+  "format_version": 2,
+  "header": {
+    "name": "Runefount",
+    "description": "Spellcraft, Source engineering, and magical travel",
+    "uuid": "197501ac-59b4-5bc7-9d64-6b95393cb819",
+    "version": [
+      1,
+      1,
+      5
+    ],
+    "min_engine_version": [
+      1,
+      21,
+      130
+    ]
+  },
+  "modules": [
+    {
+      "type": "data",
+      "uuid": "d92f5123-4ad3-5019-b04e-66a355871314",
+      "version": [
+        1,
+        1,
+        5
+      ]
+    },
+    {
+      "type": "script",
+      "uuid": "f6edda6c-a5f9-5307-b81d-f17490b8e351",
+      "version": [
+        1,
+        1,
+        5
+      ],
+      "language": "javascript",
+      "entry": "scripts/main.js"
+    }
+  ],
+  "dependencies": [
+    {
+      "uuid": "fc900d59-f9b9-5f0f-ba83-651421962c0b",
+      "version": [
+        1,
+        1,
+        5
+      ]
+    },
+    {
+      "module_name": "@minecraft/server",
+      "version": "2.1.0"
+    },
+    {
+      "module_name": "@minecraft/server-ui",
+      "version": "2.0.0"
+    }
+  ]
+}
