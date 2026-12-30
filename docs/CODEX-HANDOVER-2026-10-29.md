@@ -1,3 +1,6 @@
+## 30 December 2026 — NetherNet thumbnails investigated; no supported path found
+
+User authorized Test-first thumbnail investigation and then confirmedTestempty. Read-only code/schema/web review finds no thumbnail/image field in current pinnedNetherNetLANversion7 discovery payload, endpointstatus or Friendsroomstatus. ExistingFriendsbroadcaster already populates authenticatedOwnerID; operator/owner changes do not enable thumbnail transport. Localworld_icon.jpeg is not read/uploaded by these routes. No supported live experiment identified, no guessed fields sent, no restart, no config/world/pack/owner changes, no accountborrowedforLANonlyTest. TestReady/0players/PID22224 atlastcheck; productionuntouched. No claim all future/private protocolscannot support it; current supportedpaths don't. Details docs/health/NETHERNET-THUMBNAILS-2026-12-30.md. Installerunchangedresearch/docs only. GitHub/Drive handover/source updated.
 ## 30 December 2026 — Client stress feedback and remaining Havenward error
 
 ## Client feedback — 30 December 2026 10:31UTC
