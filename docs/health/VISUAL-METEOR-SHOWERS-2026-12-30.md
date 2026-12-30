@@ -23,3 +23,7 @@ BP source record marked locally_modified=true, preserving provider fields and pr
 ## Durable files
 
 G:/My Drive/Minecraft Server Setup/Add-on Compatibility Patches/2026-12-30-Visual-Meteors contains original/patched files, SHA256 map, native result/log, deployment state, recipes and verified paired Myths-Magic-1.0.9-Visual-Showers-Local.mcaddon. Bundle29994063bytes; SHA256c6f80578d83983164cdf3ee42b19681a4a77ae7d8d5e62c6f3120dd4be376536; complete ZIP CRC reread and BP manifest UUID checked. No claim Defender scan performed. Reproducible patch/deployment scripts and regression/native probes are in scripts/tools and scripts/tests. No private worlds/accounts/log identities committed to GitHub. Latest paired addon alias is under G:Releases/Custom Addons. GitHub branch codex/online-private-access; current commit/source archive recorded in CURRENT-VERSION.json.
+
+## Deployment completion verified18:02UTC
+
+Survival applied12:53:22UTC after empty-world gating; original2files backed up underC:/MinecraftServers/MultiServer/backups/visual-meteors-survival-20261230-125322. All4livefile hashes inSurvival+Creativematchtestedfinalpatch. BothReady/0players atverification; latestSurvivalnativeReady12:59:20 after cleanstartup. Earlierpendingstateaboveis historical. No additional restart performed. Deployment.json remains authoritative actualreceipt.
