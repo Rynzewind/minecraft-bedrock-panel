@@ -1,3 +1,10 @@
+## 30 December 2026 — Client stress feedback and remaining Havenward error
+
+## Client feedback — 30 December 2026 10:31UTC
+
+User reports Test seems to work: mobs spawned in base instantly disappear and minimap stutters; accepts smoother server operation over minimap smoothness. Hostile disappearance is consistent with Havenward's intentional entitySpawn removal inside removeNewHostiles claim bounds (hostiles.js154+, hostile-rules.js exclusionBounds); this does not explain passive mobs, if any. Atlas has a shared2ms/2row minimap render budget and12tick movement refresh gate, consistent with stepped visual updates but not proof of exact stutter cause. No addon settings or budgets changed.
+
+Read-only Test log check found no watchdog message in current managed session, but a separate runtime error at10:29:05.422: [Havenward Totems Behavior1.1.2] InvalidEntityError: Failed to get property 'dimension' due to Entity being invalid (has the Entity been removed?), at <anonymous> (hostiles.js:155:41). Spawn callback accesses entity.dimension before validity checks/exception guard. Maintainer should handle invalid entities safely at callback entry and around native property accesses; do not disable claim protection. No proof which actor removed this entity. No live patch deployed here. User acceptance is a short client smoke test, not exhaustive multiplayer/long-duration stability certification. BothTest/SurvivalReady/0players at inspection.
 ## 30 December 2026 — Survival addon stress testing on Test
 
 Authorized Test replacement without backing up its previous world. Survival/Test empty-world gates used for consistent copy, then Survival restored immediately. Test now contains copied Survival saved world/player/claim state and exact active20BP/18RP references; native binary matches; patched Atlas1.0.74/Havenward1.1.2 payloads verified identical. Only Test/worlds/Test World deleted; production progress untouched. Havenward loads8savedclaims. No UAC required.
