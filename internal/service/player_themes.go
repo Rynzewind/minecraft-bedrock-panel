@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"io"
 	"nethernet-multi-server/internal/playerthemes"
+	"sort"
+	"strings"
 )
 
 func (c *Controller) SetPlayerThemes(s *playerthemes.Store, validate func() error) {
@@ -32,7 +34,7 @@ func (c *Controller) handlePlayerThemes(method string, raw json.RawMessage) (any
 		return nil, coded{"not_found", "Select a configured server."}
 	}
 	if method == "players.theme.list" {
-		return c.playerThemes.List(p.ServerID), nil
+		return c.themePlayerRows(p.ServerID), nil
 	}
 	if method != "players.theme.set" {
 		return nil, coded{"not_found", "Unknown player theme operation."}
@@ -45,8 +47,52 @@ func (c *Controller) handlePlayerThemes(method string, raw json.RawMessage) (any
 			return nil, coded{"theme_unavailable", "Dark Mode pack is unavailable: " + err.Error()}
 		}
 	}
+	// Existing mappings were learned from authenticated joins. Seed an offline
+	// player's world entry from that registry, never from request-supplied names
+	// or from the helper/broadcaster account pool.
+	if c.manager != nil {
+		for _, known := range c.manager.Snapshot().Players {
+			if known.ConsoleXUID == p.XUID && playerthemes.ValidXUID(known.ConsoleXUID) && strings.TrimSpace(known.ConsoleGamertag) != "" {
+				if err := c.playerThemes.Observe(p.ServerID, known.ConsoleXUID, known.ConsoleGamertag); err != nil {
+					return nil, coded{"save_failed", err.Error()}
+				}
+				break
+			}
+		}
+	}
 	if err := c.playerThemes.Set(p.ServerID, p.XUID, *p.Dark); err != nil {
 		return nil, coded{"invalid_request", err.Error()}
 	}
 	return map[string]string{"message": "Applies on next join"}, nil
+}
+
+// Listing is read-only: every previously authenticated player is available in
+// each world with Light as the default, while existing per-world opt-ins win.
+func (c *Controller) themePlayerRows(server string) []playerthemes.Player {
+	byXUID := map[string]playerthemes.Player{}
+	for _, player := range c.playerThemes.List(server) {
+		byXUID[player.XUID] = player
+	}
+	if c.manager != nil {
+		for _, known := range c.manager.Snapshot().Players {
+			if !playerthemes.ValidXUID(known.ConsoleXUID) || strings.TrimSpace(known.ConsoleGamertag) == "" {
+				continue
+			}
+			player := byXUID[known.ConsoleXUID]
+			player.XUID, player.Gamertag = known.ConsoleXUID, known.ConsoleGamertag
+			byXUID[player.XUID] = player
+		}
+	}
+	rows := make([]playerthemes.Player, 0, len(byXUID))
+	for _, player := range byXUID {
+		rows = append(rows, player)
+	}
+	sort.Slice(rows, func(i, j int) bool {
+		a, b := strings.ToLower(rows[i].Gamertag), strings.ToLower(rows[j].Gamertag)
+		if a == b {
+			return rows[i].XUID < rows[j].XUID
+		}
+		return a < b
+	})
+	return rows
 }

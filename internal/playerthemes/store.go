@@ -1,5 +1,5 @@
-// Package playerthemes holds next-join preferences. Only authenticated listener
-// callbacks may register identities; admin requests cannot supply a gamertag.
+// Package playerthemes holds next-join preferences. Authenticated listener callbacks and the existing authenticated player
+// registry may register identities; admin requests cannot supply a gamertag.
 package playerthemes
 
 import (
@@ -31,7 +31,8 @@ type Store struct {
 	data    disk
 }
 
-func validXUID(id string) bool {
+// ValidXUID checks the canonical numeric format; it is not proof of Xbox authentication.
+func ValidXUID(id string) bool {
 	n, e := strconv.ParseUint(id, 10, 64)
 	return e == nil && n > 0 && strconv.FormatUint(n, 10) == id
 }
@@ -55,7 +56,7 @@ func Open(path string, servers []string) (*Store, error) {
 	}
 	for _, players := range s.data.Worlds {
 		for id, p := range players {
-			if !validXUID(id) || p.XUID != id {
+			if !ValidXUID(id) || p.XUID != id {
 				return nil, errors.New("invalid saved player identity")
 			}
 		}
@@ -66,7 +67,7 @@ func (s *Store) PackPath() string { return filepath.Join(filepath.Dir(s.path), "
 func (s *Store) Dark(server, id string) bool {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	return s.servers[server] && validXUID(id) && s.data.Worlds[server][id].Dark
+	return s.servers[server] && ValidXUID(id) && s.data.Worlds[server][id].Dark
 }
 func (s *Store) List(server string) []Player {
 	s.mu.RLock()
@@ -130,7 +131,7 @@ func (s *Store) save(d disk) error {
 func (s *Store) Observe(server, id, gamertag string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if !s.servers[server] || !validXUID(id) || strings.TrimSpace(gamertag) == "" {
+	if !s.servers[server] || !ValidXUID(id) || strings.TrimSpace(gamertag) == "" {
 		return errors.New("verified player identity and known server required")
 	}
 	p, known := s.data.Worlds[server][id]
@@ -150,7 +151,7 @@ func (s *Store) Set(server, id string, dark bool) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	p, ok := s.data.Worlds[server][id]
-	if !s.servers[server] || !validXUID(id) || !ok {
+	if !s.servers[server] || !ValidXUID(id) || !ok {
 		return errors.New("select a player identified by an authenticated join")
 	}
 	if p.Dark == dark {
@@ -185,7 +186,7 @@ func (s *Store) Migrate(server, path string) error {
 	for _, line := range strings.Split(strings.TrimPrefix(string(b), "\ufeff"), "\n") {
 		line = strings.SplitN(line, "#", 2)[0]
 		for _, id := range strings.Fields(line) {
-			if !validXUID(id) {
+			if !ValidXUID(id) {
 				return fmt.Errorf("invalid identity in legacy theme list")
 			}
 			ids = append(ids, id)

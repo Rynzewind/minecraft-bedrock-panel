@@ -50,7 +50,7 @@ func (a *adminWindow) playerThemesGroup() Widget {
 		TextLabel{AssignTo: &a.themeInfo, Text: "Select a server. Dark Mode defaults to Light. Applies on next join."},
 		TableView{AssignTo: &a.themePlayers, Model: &a.themeModel, CheckBoxes: true, Enabled: false, MinSize: Size{Height: 135}, AlternatingRowBG: true, LastColumnStretched: true,
 			Columns: []TableViewColumn{{Title: "Dark Mode", Width: 90}, {Title: "Xbox gamertag", Width: 240}, {Title: "Next theme", Width: 100}, {Title: "When", Width: 190}}},
-		TextLabel{Text: "Players appear after an authenticated join to this server. Untick Dark Mode to use the stock Light UI. Required gameplay packs stay enabled."},
+		TextLabel{Text: "All known players are shown, including offline players. Untick Dark Mode for the stock Light UI. Applies on next join; gameplay packs stay enabled."},
 	}}
 }
 func (a *adminWindow) refreshPlayerThemes(serverID string) {
