@@ -104,6 +104,12 @@ type windowSpec struct{ HasAccountPool, HasConsoleUsers, HasStartStopControl boo
 func mainWindowSpec() windowSpec { return windowSpec{HasAccountPool: true, HasConsoleUsers: true} }
 
 type adminWindow struct {
+	themeRefreshHold                                                           bool
+	themePlayers                                                               *walk.TableView
+	themeInfo                                                                  *walk.TextLabel
+	themeModel                                                                 themeTableModel
+	themeSeq                                                                   atomic.Uint64
+	themeBusy                                                                  bool
 	cfg                                                                        config.Config
 	toggleWorld                                                                *walk.PushButton
 	packWorld                                                                  *walk.ComboBox
@@ -241,6 +247,7 @@ func (a *adminWindow) create() error {
 	consoleUsers.Children = append(consoleUsers.Children, VSpacer{})
 	accountsPage := TabPage{Title: "Accounts", Layout: VBox{}, Children: []Widget{HSplitter{Children: []Widget{accountPool, consoleUsers}}}}
 	serversPage := TabPage{Title: "Servers", Layout: VBox{}, Children: []Widget{Composite{Layout: VBox{MarginsZero: true, Spacing: 4}, Children: []Widget{Composite{Layout: HBox{MarginsZero: true}, Children: []Widget{CheckBox{AssignTo: &a.survivalAchievementCheck, Text: "Survival achievement flags enabled", MinSize: Size{Width: 340}, StretchFactor: 1, Tristate: true, Enabled: false}, PushButton{Text: "Change...", OnClicked: a.openSurvivalAchievements}}}, TextLabel{AssignTo: &a.survivalAchievementInfo, Text: "Waiting for achievement status..."}}}, TableView{MinSize: Size{Height: max(120, 28+min(4, len(a.cfg.Servers))*40)}, AssignTo: &a.servers, Model: &a.serverModel, AlternatingRowBG: true, LastColumnStretched: true, Columns: []TableViewColumn{{Title: "Server", Width: 260}, {Title: "State", Width: 120}, {Title: "Players", Width: 70}, {Title: "PID", Width: 90}, {Title: "Changes", Width: 130}}, OnCurrentIndexChanged: a.updateManagementActions}, Composite{Layout: HBox{MarginsZero: true, Spacing: 6}, Children: []Widget{PushButton{AssignTo: &a.start, Text: "Start", Background: SolidColorBrush{Color: walk.RGB(120, 200, 120)}, OnClicked: func() { a.serverAction("server.start") }}, PushButton{AssignTo: &a.stop, Text: "Stop", Background: SolidColorBrush{Color: walk.RGB(220, 120, 120)}, OnClicked: func() { a.serverAction("server.stop") }}, PushButton{AssignTo: &a.restart, Text: "Restart", Background: SolidColorBrush{Color: walk.RGB(235, 190, 90)}, OnClicked: func() { a.serverAction("server.restart") }}, PushButton{AssignTo: &a.serverSettingsButton, Text: "Settings...", ToolTipText: "Server Settings", OnClicked: a.openServerSettings}, PushButton{Text: "Achievements...", OnClicked: a.openAchievements}, PushButton{AssignTo: &a.toggleWorld, Text: "Disable world", Enabled: false, OnClicked: a.toggleSelectedWorld}}}, Composite{Layout: HBox{MarginsZero: true, Spacing: 6}, Children: []Widget{PushButton{AssignTo: &a.startAll, Text: "Start All Servers", OnClicked: func() { a.allServerAction("server.start") }}, PushButton{AssignTo: &a.stopAll, Text: "Stop All Servers", OnClicked: func() { a.allServerAction("server.stop") }}, PushButton{AssignTo: &a.restartAll, Text: "Restart All Servers", OnClicked: func() { a.allServerAction("server.restart") }}}}, TextEdit{AssignTo: &a.serverLog, ReadOnly: true, MinSize: Size{Height: 32}, MaxSize: Size{Height: 48}}}}
+	serversPage.Children = append(serversPage.Children[:3], append([]Widget{a.playerThemesGroup()}, serversPage.Children[3:]...)...)
 	packsPage := a.contentPacksTab()
 	sessionsPage := TabPage{Title: "Player History", Layout: VBox{}, Children: []Widget{
 		TextLabel{Text: "Persistent join and leave history. SIMULTANEOUS DROP marks different players disconnecting within five seconds."},
@@ -322,6 +329,7 @@ func (a *adminWindow) refresh() {
 			a.accountModel.set(helpers)
 			a.broadcasterModel.set(broadcasters)
 			a.playerModel.set(a.state.Players)
+			a.themeRefreshHold = true
 			a.serverModel.set(BuildServerRows(serverStatuses))
 			a.packModel.set(BuildPackRows(storedPacks))
 			if a.updates != nil && a.updates.addonTable != nil {
@@ -337,6 +345,7 @@ func (a *adminWindow) refresh() {
 			_ = a.broadcasters.SetCurrentIndex(accountRowIndex(a.broadcasterModel.rows, selectedAccountID))
 			_ = a.players.SetCurrentIndex(playerRowIndex(a.playerModel.rows, selectedPlayerXUID))
 			_ = a.servers.SetCurrentIndex(serverRowIndex(a.serverModel.rows, selectedServerID))
+			a.themeRefreshHold = false
 			_ = a.packs.SetSelectedIndexes(packIndexesByUUID(a.packModel.rows, selectedPackUUIDs))
 			a.updateActions()
 			a.updateManagementActions()
@@ -396,6 +405,13 @@ func (a *adminWindow) updateManagementActions() {
 		action.SetEnabled(!a.fleetBusy.Load() && win.IsWindowEnabled(a.mw.Handle()))
 	}
 	row, ok := a.selectedServer()
+	themeServer := ""
+	if ok && a.state.Connected {
+		themeServer = row.ID
+	}
+	if !a.themeRefreshHold {
+		a.refreshPlayerThemes(themeServer)
+	}
 	ok = ok && a.state.Connected
 	a.start.SetEnabled(ok && row.CanStart)
 	a.stop.SetEnabled(ok && row.CanStop)

@@ -12,6 +12,7 @@ import (
 	"nethernet-multi-server/internal/autoupdate"
 	"nethernet-multi-server/internal/contentpacks"
 	"nethernet-multi-server/internal/online"
+	"nethernet-multi-server/internal/playerthemes"
 	"nethernet-multi-server/internal/serversettings"
 	"nethernet-multi-server/internal/sessionhistory"
 	"nethernet-multi-server/internal/supervisor"
@@ -36,6 +37,8 @@ type pendingEnrollment struct {
 	accountID  string
 }
 type Controller struct {
+	playerThemes                  *playerthemes.Store
+	validateTheme                 func() error
 	serverConfigPath              string
 	automatic                     *autoupdate.Store
 	onlineAuthenticationReset     func(string)
@@ -159,6 +162,9 @@ func (c *Controller) Handle(ctx context.Context, method string, raw json.RawMess
 	}
 	if method == "server.achievements.get" || method == "server.achievements.save" {
 		return c.handleAchievements(ctx, method, raw)
+	}
+	if strings.HasPrefix(method, "players.theme.") {
+		return c.handlePlayerThemes(method, raw)
 	}
 	switch method {
 	case "server.set_enabled":

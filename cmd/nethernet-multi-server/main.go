@@ -30,6 +30,7 @@ import (
 	"nethernet-multi-server/internal/migration"
 	"nethernet-multi-server/internal/online"
 	"nethernet-multi-server/internal/playerpermissions"
+	"nethernet-multi-server/internal/playerthemes"
 	proxyservice "nethernet-multi-server/internal/proxy"
 	"nethernet-multi-server/internal/serversettings"
 	"nethernet-multi-server/internal/serverupdate"
@@ -69,6 +70,53 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "Error: open encrypted account store: %v\n", err)
 		return 1
 	}
+	serverIDs := make([]string, 0, len(cfg.Servers))
+	for _, server := range cfg.Servers {
+		serverIDs = append(serverIDs, server.EffectiveID())
+	}
+	themeStore, err := playerthemes.Open(filepath.Join(filepath.Dir(configPath), "player-themes", "settings.json"), serverIDs)
+	if err != nil {
+		fmt.Fprintf(stderr, "Error: open player theme settings: %v\n", err)
+		return 1
+	}
+	for _, server := range cfg.Servers {
+		if server.Process == nil {
+			continue
+		}
+		if err = themeStore.Migrate(server.EffectiveID(), filepath.Join(server.Process.WorkingDirectory, "dark-mode-xuids.txt")); err != nil {
+			fmt.Fprintf(stderr, "Error: migrate player themes: %v\n", err)
+			return 1
+		}
+		// The tested prototype stored its supplied theme beside Test. Keep a shared
+		// runtime copy so every world can offer it without a global world activation.
+		if _, e := os.Stat(themeStore.PackPath()); errors.Is(e, os.ErrNotExist) {
+			source := filepath.Join(server.Process.WorkingDirectory, "DarkModeTheme.mcpack")
+			if b, e := os.ReadFile(source); e == nil {
+				if e = os.MkdirAll(filepath.Dir(themeStore.PackPath()), 0700); e == nil {
+					e = os.WriteFile(themeStore.PackPath(), b, 0600)
+				}
+				if e != nil {
+					fmt.Fprintf(stderr, "Error: migrate theme pack: %v\n", e)
+					return 1
+				}
+			}
+		}
+		// Existing mappings were recorded from authenticated sessions. Resolve the
+		// migrated opt-ins' display names without accepting names from admin input.
+		for _, p := range themeStore.List(server.EffectiveID()) {
+			if p.Gamertag == "" {
+				for _, known := range accountManager.Snapshot().Players {
+					if known.ConsoleXUID == p.XUID && known.ConsoleGamertag != "" {
+						if e := themeStore.Observe(server.EffectiveID(), p.XUID, known.ConsoleGamertag); e != nil {
+							fmt.Fprintf(stderr, "Error: migrate player name: %v\n", e)
+							return 1
+						}
+					}
+				}
+			}
+		}
+	}
+	ctx = proxyservice.WithPlayerThemes(ctx, themeStore)
 	packManager, err := contentpacks.NewManager(filepath.Join(filepath.Dir(configPath), "content-staging"), cfg.Servers)
 	if err != nil {
 		fmt.Fprintf(stderr, "Error: open content pack store: %v\n", err)
@@ -129,6 +177,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	}()
 	controller := adminservice.NewManagedController(accountStore, accountManager, accounts.LiveAuthenticator{}, serverManager, packManager)
 	controller.SetServerConfigPath(configPath)
+	controller.SetPlayerThemes(themeStore, func() error { _, err := proxyservice.LoadDarkModePack(themeStore); return err })
 	controller.SetServerSettings(settingsManager)
 	controller.SetPlayerPermissions(permissionsManager)
 	controller.SetSessionHistory(historyStore)

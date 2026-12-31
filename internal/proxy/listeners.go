@@ -82,21 +82,9 @@ func StartListeners(ctx context.Context, service *lan.Service, servers []config.
 		}
 		targetLog := log.With("server", server.Name, "network_id", networkID)
 		network := minecraft.NetherNet{Signaling: nativeLANSignaling{service.Signaling(networkID)}, ListenConfig: listenerConfig(ctx, key, targetLog), Log: targetLog}
-		listener, err := (minecraft.ListenConfig{
-			ErrorLog:             targetLog,
-			Allow:                lanWorldAdmission(service, networkID),
-			TexturePacksRequired: texturePacksRequired(server),
-			ResourcePackDelivery: resourcePackDelivery(server),
-			FetchResourcePacks: func(_ login.IdentityData, _ login.ClientData, current []*resource.Pack) []*resource.Pack {
-				packs, loadErr := activeResourcePacks(server)
-				if loadErr != nil {
-					targetLog.Error("load active resource packs", "error", loadErr)
-					return current
-				}
-				targetLog.Info("resource packs prepared for console", "count", len(packs))
-				return packs
-			},
-		}).ListenNetwork(network, fmt.Sprint(networkID))
+		listenConfig := minecraft.ListenConfig{ErrorLog: targetLog, Allow: lanWorldAdmission(service, networkID)}
+		configurePlayerPacks(ctx, &listenConfig, server, targetLog)
+		listener, err := listenConfig.ListenNetwork(network, fmt.Sprint(networkID))
 		if err != nil {
 			CloseTargets(targets)
 			return nil, fmt.Errorf("server %q listener: %w", server.Name, err)

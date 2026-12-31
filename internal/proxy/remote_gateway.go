@@ -16,7 +16,6 @@ import (
 	"github.com/sandertv/gophertunnel/minecraft"
 	"github.com/sandertv/gophertunnel/minecraft/protocol/login"
 	"github.com/sandertv/gophertunnel/minecraft/protocol/packet"
-	"github.com/sandertv/gophertunnel/minecraft/resource"
 	"golang.org/x/oauth2"
 	"nethernet-multi-server/internal/accounts"
 	"nethernet-multi-server/internal/backend"
@@ -110,16 +109,7 @@ func StartRemoteGateway(ctx context.Context, bindAddress string, opts RemoteGate
 	listenConfig := remoteGatewayListenConfig(logger, opts.Authorize)
 	listenConfig.ErrorLog = safeGatewayProtocolLog(logger)
 	listenConfig.StatusProvider = remoteGatewayStatus{server: opts.Server}
-	listenConfig.TexturePacksRequired = texturePacksRequired(opts.Server)
-	listenConfig.ResourcePackDelivery = resourcePackDelivery(opts.Server)
-	listenConfig.FetchResourcePacks = func(_ login.IdentityData, _ login.ClientData, current []*resource.Pack) []*resource.Pack {
-		packs, err := activeResourcePacks(opts.Server)
-		if err != nil {
-			logger.Error("load active gateway resource packs", "server", opts.Server.Name, "error", err)
-			return current
-		}
-		return packs
-	}
+	configurePlayerPacks(ctx, &listenConfig, opts.Server, logger)
 	listener, err := listenRemoteGatewayNetherNet(ctx, bindAddress, opts, listenConfig)
 	if err != nil {
 		return nil, fmt.Errorf("start authenticated remote gateway: %w", err)

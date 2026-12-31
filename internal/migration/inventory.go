@@ -73,7 +73,7 @@ func buildInventory(root, output string, hashContents bool, scopes ...snapshotSc
 	if len(scopes) > 0 {
 		scope = scopes[0]
 	}
-	roots := []string{"MultiServer/config.json", "MultiServer/identities", "MultiServer/content-staging", "MultiServer/server-settings", "MultiServer/player-permissions", "MultiServer/installer", "Addons"}
+	roots := []string{"MultiServer/config.json", "MultiServer/identities", "MultiServer/content-staging", "MultiServer/server-settings", "MultiServer/player-permissions", "MultiServer/player-themes", "MultiServer/installer", "Addons"}
 	for _, name := range []string{"NetherNetMultiServer.exe", "NetherNetMultiServerAdmin.exe", "NetherNetMultiServerControl.exe"} {
 		roots = append(roots, "MultiServer/"+name)
 	}
