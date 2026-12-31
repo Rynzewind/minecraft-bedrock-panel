@@ -7,7 +7,7 @@ RP_UUID='c779ca71-1733-43c2-b52d-e289aa50edc3'
 MM_BP='d40f5cf2-861b-4815-847d-296ca7db92ec'
 NS='quinn_alterstone'
 GEOMETRY='geometry.quinn_alterstone.stair'
-VERSION=[1,0,1]
+VERSION=[1,0,2]
 VARIANTS={
  'alterstone':'Alterstone', 'cobbled_alterstone':'Cobbled Alterstone',
  'mossy_alterstone':'Mossy Alterstone', 'veiny_alterstone':'Veiny Alterstone',
@@ -34,7 +34,7 @@ def build(bp,rp,out):
   return {'format_version':2,'header':{'name':name,'description':'All ten Alterstone stair variants; native rotation, corners and upside-down placement.','uuid':uuid,'version':VERSION,'min_engine_version':[1,26,70]},'modules':[{'type':type,'uuid':moduleid,'version':VERSION}],'metadata':{'authors':['Quinn companion addon; original Alterstone textures by Alylica'],'product_type':'addon'}}
  bm=manifest('Alterstone Stairs (Behavior)',BP_UUID,'1b1bd7e3-62d4-42f5-baa0-4f556dc04d47','data')
  bm['dependencies']=[{'uuid':RP_UUID,'version':VERSION},{'uuid':MM_BP,'version':mm_manifest['header']['version']}]
- rm=manifest('Alterstone Stairs (Resources)',RP_UUID,'fc8e6709-6342-47b1-bd54-96a56dba9a447','resources');rm['capabilities']=['pbr']
+ rm=manifest('Alterstone Stairs (Resources)',RP_UUID,'08aa3f2d-dfd6-480d-8a24-336fb582d2f4','resources');rm['capabilities']=['pbr']
  write(out/'BP/manifest.json',bm);write(out/'RP/manifest.json',rm)
  bones=[]
  for h,y in [('bottom',0),('top',8)]:

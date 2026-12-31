@@ -1,6 +1,7 @@
 import json
 import sys
 import unittest
+import uuid
 from pathlib import Path
 
 ROOT = Path(sys.argv.pop(1))
@@ -10,6 +11,15 @@ EXPECTED = {'alterstone','cobbled_alterstone','mossy_alterstone','veiny_altersto
 def read(p): return json.loads(p.read_text(encoding='utf-8-sig'))
 
 class StairsTests(unittest.TestCase):
+ def test_all_manifest_uuids_are_canonical(self):
+  seen=set()
+  for part in ['BP','RP']:
+   m=read(ROOT/part/'manifest.json')
+   for value in [m['header']['uuid']]+[x['uuid'] for x in m['modules']]:
+    self.assertEqual(str(uuid.UUID(value)),value)
+    self.assertNotIn(value,seen);seen.add(value)
+   for dep in m.get('dependencies',[]):
+    if 'uuid' in dep:self.assertEqual(str(uuid.UUID(dep['uuid'])),dep['uuid'])
  def test_all_variants_and_recipes(self):
   blocks=list((ROOT/'BP/blocks').glob('*.json'))
   self.assertEqual({p.stem.removesuffix('_stairs') for p in blocks},EXPECTED)
