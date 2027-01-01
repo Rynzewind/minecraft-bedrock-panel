@@ -308,6 +308,13 @@ func (c *Controller) Handle(ctx context.Context, method string, raw json.RawMess
 			return []contentpacks.InventoryItem{}, nil
 		}
 		return c.packs.InventoryState(), nil
+	case "packs.rescan":
+		if p, ok := c.packs.(interface {
+			Reconcile() contentpacks.ReconcileReport
+		}); ok {
+			return p.Reconcile(), nil
+		}
+		return nil, coded{"not_found", "Live pack reconciliation is unavailable in this helper."}
 	case "pack.import":
 		var p struct {
 			Path string `json:"path"`

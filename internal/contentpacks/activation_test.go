@@ -99,15 +99,15 @@ func TestApplyPreservesUnknownActivationEntries(t *testing.T) {
 	dir := filepath.Join(root, "staged")
 	_ = os.MkdirAll(dir, 0o755)
 	_ = os.WriteFile(filepath.Join(dir, "manifest.json"), []byte(behaviorManifest), 0o600)
-	m.state.Packs = []StoredPack{{Pack: Pack{UUID: "managed", Version: [3]int{1, 0, 0}, Type: Behavior}, InstalledPath: dir}}
-	if err = m.Stage("creative", "managed", true); err != nil {
+	m.state.Packs = []StoredPack{{Pack: Pack{UUID: "11111111-1111-1111-1111-111111111111", Version: [3]int{1, 2, 3}, Type: Behavior}, InstalledPath: dir}}
+	if err = m.Stage("creative", "11111111-1111-1111-1111-111111111111", true); err != nil {
 		t.Fatal(err)
 	}
 	if err = m.Apply("creative"); err != nil {
 		t.Fatal(err)
 	}
 	b, _ := os.ReadFile(filepath.Join(world, "world_behavior_packs.json"))
-	if !strings.Contains(string(b), "external-pack") || !strings.Contains(string(b), "managed") {
+	if !strings.Contains(string(b), "external-pack") || !strings.Contains(string(b), "11111111-1111-1111-1111-111111111111") {
 		t.Fatalf("activation=%s", b)
 	}
 }
@@ -143,7 +143,7 @@ func TestApplyFailureRestoresActivationAndKeepsPending(t *testing.T) {
 	original := `[{"pack_id":"external","version":[1,0,0]}]`
 	activationPath := filepath.Join(world, "world_behavior_packs.json")
 	_ = os.WriteFile(activationPath, []byte(original), 0o600)
-	_ = os.Mkdir(filepath.Join(root, "server.properties"), 0o755)
+	_ = os.WriteFile(filepath.Join(root, "server.properties"), []byte("texturepack-required=false"), 0o600)
 	m, err := NewManager(filepath.Join(root, "staging"), []config.Server{{ID: "creative", Process: &config.Process{WorkingDirectory: root, WorldDirectory: world}}})
 	if err != nil {
 		t.Fatal(err)
@@ -151,15 +151,16 @@ func TestApplyFailureRestoresActivationAndKeepsPending(t *testing.T) {
 	dir := filepath.Join(root, "staged")
 	_ = os.MkdirAll(dir, 0o755)
 	_ = os.WriteFile(filepath.Join(dir, "manifest.json"), []byte(behaviorManifest), 0o600)
-	m.state.Packs = []StoredPack{{Pack: Pack{UUID: "managed", Version: [3]int{1, 0, 0}, Type: Behavior}, InstalledPath: dir}}
-	if err = m.Stage("creative", "managed", true); err != nil {
+	m.state.Packs = []StoredPack{{Pack: Pack{UUID: "11111111-1111-1111-1111-111111111111", Version: [3]int{1, 2, 3}, Type: Behavior}, InstalledPath: dir}}
+	if err = m.Stage("creative", "11111111-1111-1111-1111-111111111111", true); err != nil {
 		t.Fatal(err)
 	}
 	if err = m.StageResourcePolicy("creative", true); err != nil {
 		t.Fatal(err)
 	}
+	m.statePath = filepath.Join(root, "missing-parent", "state.json")
 	if err = m.Apply("creative"); err == nil {
-		t.Fatal("Apply succeeded; want property failure")
+		t.Fatal("Apply succeeded; want state save failure")
 	}
 	b, _ := os.ReadFile(activationPath)
 	if string(b) != original {
@@ -227,7 +228,7 @@ func TestStageChangesLinkedBehaviorAndResourcePacksTogether(t *testing.T) {
 	}
 }
 
-func TestApplyDisableRemovesManagedPackDirectory(t *testing.T) {
+func TestApplyDisablePreservesInstalledPackDirectory(t *testing.T) {
 	root := t.TempDir()
 	world := filepath.Join(root, "world")
 	packDir := filepath.Join(root, "behavior_packs", "managed")
@@ -246,8 +247,8 @@ func TestApplyDisableRemovesManagedPackDirectory(t *testing.T) {
 	if err = m.Apply("creative"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = os.Stat(packDir); !os.IsNotExist(err) {
-		t.Fatalf("disabled pack directory still exists: %v", err)
+	if _, err = os.Stat(packDir); err != nil {
+		t.Fatalf("disable removed installed pack directory: %v", err)
 	}
 }
 

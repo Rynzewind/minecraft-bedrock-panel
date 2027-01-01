@@ -21,7 +21,7 @@ func (c *Controller) SetMigration(m migrationJobs) {
 	}
 }
 func migrationReadMethod(method string) bool {
-	if method == "server.achievements.get" {
+	if method == "server.achievements.get" || method == "packs.rescan" {
 		return true
 	}
 	switch method {

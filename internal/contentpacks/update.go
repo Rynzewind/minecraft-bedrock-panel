@@ -31,6 +31,7 @@ type updateReview struct {
 	Path, Fingerprint string
 	Selected          string
 	Engines           map[string][3]int
+	Live              string
 }
 
 func (m *Manager) fingerprint() string {
@@ -88,12 +89,13 @@ func (m *Manager) validateUpdate(in Import, selected string, targets []string, e
 			return fmt.Errorf("duplicate target server")
 		}
 		seen[id] = true
-		if !m.state.Enabled[id][selected] {
+		liveEnabled, liveVersions := m.liveAssignmentsLocked(id)
+		if !liveEnabled[selected] {
 			return fmt.Errorf("selected pack is disabled on %s; enable it separately before updating this target", id)
 		}
 		// A world may remain pinned to an older version while others have
 		// already updated the shared library. Verify progress on each target.
-		if from, known := m.state.EnabledVersions[id][selected]; !known || !versionGreater(p.Version, from) {
+		if from, known := liveVersions[selected]; !known || !versionGreater(p.Version, from) {
 			return fmt.Errorf("archive must be newer than the selected pack on %s", id)
 		}
 		if _, ok := m.servers[id]; !ok {
@@ -126,8 +128,8 @@ func (m *Manager) validateUpdate(in Import, selected string, targets []string, e
 					}
 					continue
 				}
-				pin, enabled := m.state.EnabledVersions[id][d.UUID]
-				if !m.state.Enabled[id][d.UUID] || !enabled || versionGreater(d.Version, pin) {
+				pin, enabled := liveVersions[d.UUID]
+				if !liveEnabled[d.UUID] || !enabled || versionGreater(d.Version, pin) {
 					return fmt.Errorf("required dependency %s is absent from this review or deployed server", d.UUID)
 				}
 			}
@@ -214,7 +216,11 @@ func (m *Manager) PreviewUpdate(path, selected string, targets []string, engines
 	for k, v := range engines {
 		engineCopy[k] = v
 	}
-	m.previews[id] = updateReview{p, copyPath, m.fingerprint(), selected, engineCopy}
+	liveHash, hashErr := m.reviewLiveHash(p.Servers, in.Packs)
+	if hashErr != nil {
+		return UpdatePreview{}, hashErr
+	}
+	m.previews[id] = updateReview{Public: p, Path: copyPath, Fingerprint: m.fingerprint(), Selected: selected, Engines: engineCopy, Live: liveHash}
 	keep = true
 	return p, nil
 }
@@ -255,6 +261,13 @@ func (m *Manager) StageUpdateForEngines(id string, engines map[string][3]int) (r
 	if e = m.validateUpdate(in, r.Selected, r.Public.Servers, r.Engines); e != nil {
 		return e
 	}
+	liveHash, hashErr := m.reviewLiveHash(r.Public.Servers, in.Packs)
+	if hashErr != nil {
+		return hashErr
+	}
+	if liveHash != r.Live {
+		return fmt.Errorf("external deployment changed during update review; preview again")
+	}
 	var newDirs []string
 	for _, p := range in.Packs {
 		dir, pathErr := m.managedPackPath(p.UUID, p.Version)
@@ -291,6 +304,17 @@ func (m *Manager) StageUpdateForEngines(id string, engines map[string][3]int) (r
 	}
 	for _, server := range r.Public.Servers {
 		for _, p := range stored {
+			w := m.scanWorld(m.servers[server])
+			base, e := targetFingerprint(w, p.UUID)
+			if e != nil {
+				return e
+			}
+			m.setBaseline(server, p.UUID, base)
+			sourceHash, e := pathFingerprint(p.InstalledPath)
+			if e != nil {
+				return e
+			}
+			m.setBaseline(server, p.UUID+"__source", sourceHash)
 			m.state.Pending = append(m.state.Pending, Operation{Version: p.Version, ServerID: server, PackUUID: p.UUID, Enable: true, Pinned: true})
 		}
 	}

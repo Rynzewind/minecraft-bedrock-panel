@@ -7,6 +7,14 @@ import (
 	"testing"
 )
 
+func TestCompatibilitySuffixStillResolvesPackName(t *testing.T) {
+	p := Pack{Name: "pack.name [Local VV compatibility]"}
+	localizePack(&p, func(string) ([]byte, error) { return []byte("pack.name=MachineCraft\n"), nil })
+	if p.Name != "MachineCraft [Local VV compatibility]" {
+		t.Fatal("unresolved display name", p.Name)
+	}
+}
+
 func TestLocalizedArchiveNamesStayInsideEachPack(t *testing.T) {
 	var raw map[string]any
 	if err := json.Unmarshal([]byte(behaviorManifest), &raw); err != nil {

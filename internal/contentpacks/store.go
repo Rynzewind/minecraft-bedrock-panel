@@ -18,13 +18,27 @@ type StoredPack struct {
 	InstalledPath string `json:"installed_path"`
 }
 type AssignmentState struct {
-	VersionKnown   bool   `json:"version_known"`
-	Version        [3]int `json:"version"`
-	PendingVersion [3]int `json:"pending_version,omitempty"`
-	Enabled        bool   `json:"enabled"`
-	Pending        *bool  `json:"pending,omitempty"`
+	Status            string        `json:"status,omitempty"`
+	External          bool          `json:"external,omitempty"`
+	InstalledVersions [][3]int      `json:"installed_versions,omitempty"`
+	InstalledPaths    []string      `json:"installed_paths,omitempty"`
+	LoadedVersion     *[3]int       `json:"loaded_version,omitempty"`
+	RestartRequired   bool          `json:"restart_required,omitempty"`
+	Issues            []string      `json:"issues,omitempty"`
+	Evidence          *PackEvidence `json:"evidence,omitempty"`
+	ManagerEnabled    bool          `json:"manager_enabled"`
+	ManagerVersion    [3]int        `json:"manager_version"`
+	VersionKnown      bool          `json:"version_known"`
+	Version           [3]int        `json:"version"`
+	PendingVersion    [3]int        `json:"pending_version,omitempty"`
+	Enabled           bool          `json:"enabled"`
+	Pending           *bool         `json:"pending,omitempty"`
 }
 type InventoryItem struct {
+	GroupID   string `json:"group_id,omitempty"`
+	GroupName string `json:"group_name,omitempty"`
+	Origin    string `json:"origin,omitempty"`
+	Scope     string `json:"scope,omitempty"`
 	StoredPack
 	Servers map[string]AssignmentState `json:"servers"`
 }
@@ -35,6 +49,7 @@ type Operation struct {
 	Enable             bool
 }
 type persistentState struct {
+	PendingBaselines      map[string]map[string]string `json:"pending_baselines,omitempty"`
 	Versions              []StoredPack                 `json:"versions,omitempty"`
 	EnabledVersions       map[string]map[string][3]int `json:"enabled_versions,omitempty"`
 	Packs                 []StoredPack                 `json:"packs"`
@@ -43,11 +58,15 @@ type persistentState struct {
 	PendingResourcePolicy map[string]bool              `json:"pending_resource_policy,omitempty"`
 }
 type Manager struct {
-	mu              sync.Mutex
-	root, statePath string
-	servers         map[string]config.Server
-	state           persistentState
-	previews        map[string]updateReview
+	lastReport        ReconcileReport
+	lastReconciled    time.Time
+	reconciledRuntime map[string]RuntimeState
+	runtime           func(string) RuntimeState
+	mu                sync.Mutex
+	root, statePath   string
+	servers           map[string]config.Server
+	state             persistentState
+	previews          map[string]updateReview
 }
 
 func NewManager(root string, servers []config.Server) (*Manager, error) {
@@ -88,6 +107,9 @@ func (m *Manager) StageResourcePolicy(serverID string, required bool) error {
 	if _, ok := m.servers[serverID]; !ok {
 		return errors.New("server not found")
 	}
+	if err := m.capturePolicyBaseline(serverID); err != nil {
+		return err
+	}
 	m.state.PendingResourcePolicy[serverID] = required
 	return m.save()
 }
@@ -100,86 +122,22 @@ func (m *Manager) save() error {
 	if err = os.WriteFile(tmp, b, 0o600); err != nil {
 		return err
 	}
-	return os.Rename(tmp, m.statePath)
+	if err = os.Rename(tmp, m.statePath); err != nil {
+		return err
+	}
+	m.lastReconciled = time.Time{}
+	return nil
 }
 func (m *Manager) Stage(serverID, uuid string, enable bool) error {
 	return m.StageMany(serverID, []string{uuid}, enable)
 }
 
-func (m *Manager) StageMany(serverID string, uuids []string, enable bool) (retErr error) {
+func (m *Manager) StageMany(serverID string, uuids []string, enable bool) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	old := cloneState(m.state)
-	defer func() {
-		if retErr != nil {
-			m.state = old
-		}
-	}()
-	if e := m.ensureVersions(); e != nil {
-		return e
-	}
-	if _, ok := m.servers[serverID]; !ok {
-		return errors.New("server not found")
-	}
-	available := map[string]bool{}
-	for _, p := range m.state.Packs {
-		available[p.UUID] = true
-	}
-	if len(uuids) == 0 {
-		return errors.New("at least one pack is required")
-	}
-	linked := map[string]bool{}
-	for _, uuid := range uuids {
-		if !available[uuid] {
-			return fmt.Errorf("pack %s not found", uuid)
-		}
-		linked[uuid] = true
-	}
-	for changed := true; changed; {
-		changed = false
-		for _, pack := range m.state.Packs {
-			for _, dependency := range pack.Dependencies {
-				if dependency.UUID == "" {
-					continue
-				}
-				if linked[pack.UUID] && !linked[dependency.UUID] {
-					linked[dependency.UUID] = true
-					changed = true
-				}
-				if linked[dependency.UUID] && !linked[pack.UUID] {
-					linked[pack.UUID] = true
-					changed = true
-				}
-			}
-		}
-	}
-	for packUUID := range linked {
-		updated := false
-		for i, operation := range m.state.Pending {
-			if operation.ServerID == serverID && operation.PackUUID == packUUID {
-				m.state.Pending[i].Enable = enable
-				for _, p := range m.state.Packs {
-					if p.UUID == packUUID {
-						m.state.Pending[i].Version = p.Version
-						m.state.Pending[i].Pinned = true
-					}
-				}
-				updated = true
-				break
-			}
-		}
-		if !updated {
-			var v [3]int
-			for _, p := range m.state.Packs {
-				if p.UUID == packUUID {
-					v = p.Version
-				}
-			}
-			m.state.Pending = append(m.state.Pending, Operation{ServerID: serverID, PackUUID: packUUID, Enable: enable, Version: v, Pinned: true})
-		}
-	}
-	return m.save()
+	return m.stageLiveLocked(serverID, uuids, enable)
 }
+
 func (m *Manager) Pending(serverID string) []Operation {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -209,6 +167,7 @@ func (m *Manager) CancelPending(serverID string) error {
 	}
 	m.state.Pending = kept
 	delete(m.state.PendingResourcePolicy, serverID)
+	delete(m.state.PendingBaselines, serverID)
 	return m.save()
 }
 
@@ -391,7 +350,8 @@ func (m *Manager) uninstallPlanLocked(uuids []string) ([]StoredPack, error) {
 			}
 		}
 	}
-	for server, enabled := range m.state.Enabled {
+	for server := range m.servers {
+		enabled, _ := m.liveAssignmentsLocked(server)
 		for uuid := range linked {
 			if enabled[uuid] {
 				return nil, fmt.Errorf("disable %s on %s before uninstalling", packName(m.state.Packs, uuid), server)
@@ -491,22 +451,20 @@ func (m *Manager) Inventory() []StoredPack {
 func (m *Manager) InventoryState() []InventoryItem {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	items := make([]InventoryItem, 0, len(m.state.Packs))
-	for _, pack := range m.state.Packs {
-		item := InventoryItem{StoredPack: pack, Servers: map[string]AssignmentState{}}
-		for serverID := range m.servers {
-			state := AssignmentState{Enabled: m.state.Enabled[serverID][pack.UUID], Version: m.state.EnabledVersions[serverID][pack.UUID]}
-			_, state.VersionKnown = m.state.EnabledVersions[serverID][pack.UUID]
-			for _, operation := range m.state.Pending {
-				if operation.ServerID == serverID && operation.PackUUID == pack.UUID {
-					pending := operation.Enable
-					state.Pending = &pending
-					state.PendingVersion = operation.Version
-				}
+	fresh := m.runtime != nil && !m.lastReconciled.IsZero() && time.Since(m.lastReconciled) < 5*time.Second
+	if fresh {
+		for id := range m.servers {
+			if m.reconciledRuntime[id] != m.runtime(id) {
+				fresh = false
+				break
 			}
-			item.Servers[serverID] = state
 		}
-		items = append(items, item)
 	}
-	return items
+	if !fresh {
+		m.reconcileLocked()
+	}
+	b, _ := json.Marshal(m.lastReport.Items)
+	var rows []InventoryItem
+	_ = json.Unmarshal(b, &rows)
+	return rows
 }

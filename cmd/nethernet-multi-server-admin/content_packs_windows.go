@@ -8,9 +8,9 @@ func (a *adminWindow) contentPacksTab() TabPage {
 	a.packModel.worlds = a.cfg.Servers
 	target := func() string { return worldIDAt(a.cfg.Servers, a.packWorld.CurrentIndex()) }
 	return TabPage{Title: "Content Packs", Layout: VBox{}, Children: []Widget{
-		TextLabel{Text: "Select a world to stage pack assignments and requirements. Apply pending changes while stopped or at the next restart."},
+		TextLabel{Text: "Live manifests and world selections are authoritative. Related BP/RP components are grouped together; each world shows its own version and load evidence."},
 		TableView{AssignTo: &a.packs, MinSize: Size{Height: 160}, StretchFactor: 1, Model: &a.packModel, MultiSelection: true, AlternatingRowBG: true, LastColumnStretched: true, Columns: worldColumns([]TableViewColumn{{Title: "Pack", Width: 190}, {Title: "Type", Width: 75}, {Title: "Version", Width: 75}, {Title: "UUID", Width: 245}}, a.cfg.Servers, 150), OnCurrentIndexChanged: a.updatePackActions, OnSelectedIndexesChanged: a.updatePackActions},
-		Composite{Layout: HBox{MarginsZero: true}, Children: []Widget{PushButton{Text: "Import add-ons...", OnClicked: a.importPack}, PushButton{AssignTo: &a.uninstallPackButton, Text: "Uninstall selected", OnClicked: a.uninstallPack}, HSpacer{}}},
+		Composite{Layout: HBox{MarginsZero: true}, Children: []Widget{PushButton{Text: "Refresh / rescan", OnClicked: func() { a.call("packs.rescan", struct{}{}, "Live add-on inventory refreshed") }}, PushButton{Text: "Import add-ons...", OnClicked: a.importPack}, PushButton{AssignTo: &a.uninstallPackButton, Text: "Uninstall selected", OnClicked: a.uninstallPack}, HSpacer{}}},
 		GroupBox{Title: "World pack settings", Layout: VBox{}, Children: []Widget{
 			ComboBox{AssignTo: &a.packWorld, Model: worldNames(a.cfg.Servers), CurrentIndex: min(0, len(a.cfg.Servers)-1), OnCurrentIndexChanged: a.updatePackActions},
 			Composite{Layout: Grid{Columns: 3, MarginsZero: true}, Children: []Widget{

@@ -125,7 +125,7 @@ func TestLegacyVersionsReadDeployedSelection(t *testing.T) {
 	}
 }
 
-func TestLegacyMissingProvenanceCannotUpgradeImplicitly(t *testing.T) {
+func TestPolicyDoesNotRestoreMissingSelections(t *testing.T) {
 	m, servers := versionFixture(t)
 	m.ImportArchive(versionArchive(t, 2))
 	m.state.EnabledVersions = nil
@@ -139,7 +139,10 @@ func TestLegacyMissingProvenanceCannotUpgradeImplicitly(t *testing.T) {
 	if e = reopened.StageResourcePolicy("survival", true); e != nil {
 		t.Fatal(e)
 	}
-	if e = reopened.Apply("survival"); e == nil {
-		t.Fatal("unknown deployed version upgraded implicitly")
+	if e = reopened.Apply("survival"); e != nil {
+		t.Fatal(e)
+	}
+	if _, e = os.Stat(filepath.Join(servers[1].Process.WorldDirectory, "world_behavior_packs.json")); !os.IsNotExist(e) {
+		t.Fatal("policy change restored a missing activation file")
 	}
 }

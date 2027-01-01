@@ -133,20 +133,54 @@ func BuildServerRows(statuses []supervisor.Status) []ServerRow {
 }
 
 type PackRow struct {
-	UUID, Name, Type, Version string
-	Assignments               map[string]contentpacks.AssignmentState
+	UUID, Name, Type, Version         string
+	Assignments                       map[string]contentpacks.AssignmentState
+	Origin, Scope, GroupID, GroupName string
 }
 
 func BuildPackRows(packs []contentpacks.InventoryItem) []PackRow {
 	out := make([]PackRow, 0, len(packs))
 	for _, p := range packs {
-		out = append(out, PackRow{UUID: p.UUID, Name: p.Name, Type: string(p.Type), Version: fmt.Sprintf("%d.%d.%d", p.Version[0], p.Version[1], p.Version[2]), Assignments: p.Servers})
+		name := p.Name
+		if p.GroupName != "" {
+			name = p.GroupName + " / " + p.Name
+		}
+		if p.Origin != "" {
+			name += " [" + p.Origin + "]"
+		}
+		if p.Scope == "per-player" {
+			name += " [per-player]"
+		}
+		out = append(out, PackRow{UUID: p.UUID, Name: name, Type: string(p.Type), Version: fmt.Sprintf("%d.%d.%d", p.Version[0], p.Version[1], p.Version[2]), Assignments: p.Servers, Origin: p.Origin, Scope: p.Scope, GroupID: p.GroupID, GroupName: p.GroupName})
 	}
 	return out
 }
 
 func assignmentText(state contentpacks.AssignmentState) string {
 	current := "Disabled"
+	if state.Status != "" {
+		current = state.Status
+		if state.VersionKnown {
+			current += fmt.Sprintf(" %d.%d.%d", state.Version[0], state.Version[1], state.Version[2])
+		}
+		if state.External {
+			current += " | external"
+		}
+		if state.RestartRequired {
+			current += " | restart required"
+		}
+		if len(state.Issues) > 0 {
+			current += " | discrepancy"
+		}
+		if state.Pending != nil {
+			action := "disable"
+			if *state.Pending {
+				action = "enable"
+			}
+			current += " (pending " + action + ")"
+		}
+		return current
+	}
 	if state.Enabled {
 		current = "Enabled"
 	}

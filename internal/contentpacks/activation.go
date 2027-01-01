@@ -18,6 +18,7 @@ type activation struct {
 }
 
 type backupEntry struct {
+	SHA256     string `json:"sha256,omitempty"`
 	Path       string `json:"path"`
 	BackupPath string `json:"backup_path"`
 	Directory  bool   `json:"directory"`
@@ -30,166 +31,10 @@ type backupManifest struct {
 	Entries  []backupEntry `json:"entries"`
 }
 
-func (m *Manager) Apply(serverID string) (applyErr error) {
+func (m *Manager) Apply(serverID string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	s, ok := m.servers[serverID]
-	if !ok || s.Process == nil {
-		return errors.New("server is unconfigured")
-	}
-	hasPending := false
-	for _, o := range m.state.Pending {
-		if o.ServerID == serverID {
-			hasPending = true
-			break
-		}
-	}
-	_, policyPending := m.state.PendingResourcePolicy[serverID]
-	hasPending = hasPending || policyPending
-	if !hasPending {
-		return nil
-	}
-	managed := map[string]bool{}
-	for _, p := range m.state.Packs {
-		managed[p.UUID] = true
-	}
-	behavior := readActivations(filepath.Join(s.Process.WorldDirectory, "world_behavior_packs.json"), managed)
-	resource := readActivations(filepath.Join(s.Process.WorldDirectory, "world_resource_packs.json"), managed)
-	enabled := map[string]bool{}
-	for uuid, on := range m.state.Enabled[serverID] {
-		enabled[uuid] = on
-	}
-	for _, o := range m.state.Pending {
-		if o.ServerID == serverID {
-			enabled[o.PackUUID] = o.Enable
-		}
-	}
-	resolved, versions, resolveErr := m.resolvedPacks(serverID, enabled)
-	if resolveErr != nil {
-		return resolveErr
-	}
-	backup := filepath.Join(m.root, "backups", serverID, time.Now().Format("20060102-150405.000000000"))
-	if err := os.MkdirAll(backup, 0o750); err != nil {
-		return err
-	}
-	propertiesPath := filepath.Join(s.Process.WorkingDirectory, "server.properties")
-	manifest := backupManifest{ServerID: serverID, Created: time.Now()}
-	for _, path := range []string{
-		propertiesPath,
-		filepath.Join(s.Process.WorldDirectory, "world_behavior_packs.json"),
-		filepath.Join(s.Process.WorldDirectory, "world_resource_packs.json"),
-	} {
-		entry, err := backupPath(path, filepath.Join(backup, "files", filepath.Base(path)), false)
-		if err != nil {
-			return err
-		}
-		manifest.Entries = append(manifest.Entries, entry)
-	}
-	for _, p := range m.state.Packs {
-		packDir := "resource_packs"
-		if p.Type == Behavior {
-			packDir = "behavior_packs"
-		}
-		destDir := filepath.Join(s.Process.WorkingDirectory, packDir, p.UUID)
-		entry, err := backupPath(destDir, filepath.Join(backup, "packs", packDir, p.UUID), true)
-		if err != nil {
-			return err
-		}
-		manifest.Entries = append(manifest.Entries, entry)
-	}
-	manifestBytes, err := json.MarshalIndent(manifest, "", "  ")
-	if err != nil {
-		return err
-	}
-	if err = os.WriteFile(filepath.Join(backup, "manifest.json"), manifestBytes, 0o600); err != nil {
-		return err
-	}
-	mutating := true
-	defer func() {
-		if applyErr != nil && mutating {
-			if rollbackErr := restoreBackup(manifest); rollbackErr != nil {
-				applyErr = fmt.Errorf("%w; automatic rollback also failed: %v", applyErr, rollbackErr)
-			}
-		}
-	}()
-	for _, p := range resolved {
-		packDir := "resource_packs"
-		if p.Type == Behavior {
-			packDir = "behavior_packs"
-		}
-		destDir := filepath.Join(s.Process.WorkingDirectory, packDir, p.UUID)
-		if !enabled[p.UUID] {
-			if err := os.RemoveAll(destDir); err != nil {
-				return err
-			}
-			continue
-		}
-		tmpDir := destDir + ".tmp"
-		if err := os.RemoveAll(tmpDir); err != nil {
-			return err
-		}
-		if err := copyDirectory(p.InstalledPath, tmpDir); err != nil {
-			return err
-		}
-		if err := os.RemoveAll(destDir); err != nil {
-			return err
-		}
-		if err := os.Rename(tmpDir, destDir); err != nil {
-			return err
-		}
-		a := activation{p.UUID, p.Version}
-		if p.Type == Behavior {
-			behavior = append(behavior, a)
-		} else {
-			resource = append(resource, a)
-		}
-	}
-	files := map[string][]activation{"world_behavior_packs.json": behavior, "world_resource_packs.json": resource}
-	for name, list := range files {
-		dest := filepath.Join(s.Process.WorldDirectory, name)
-		b, err := json.MarshalIndent(list, "", "  ")
-		if err != nil {
-			return err
-		}
-		tmp := dest + ".tmp"
-		if err = os.MkdirAll(filepath.Dir(dest), 0o750); err != nil {
-			return err
-		}
-		if err = os.WriteFile(tmp, b, 0o600); err != nil {
-			return err
-		}
-		if err = os.Rename(tmp, dest); err != nil {
-			return err
-		}
-	}
-	if policyPending {
-		if err := setProperty(propertiesPath, "texturepack-required", fmt.Sprint(m.state.PendingResourcePolicy[serverID])); err != nil {
-			return err
-		}
-	}
-	oldState := cloneState(m.state)
-	oldState.Pending = append([]Operation(nil), m.state.Pending...)
-	oldState.Enabled = cloneEnabled(m.state.Enabled)
-	oldState.PendingResourcePolicy = clonePolicies(m.state.PendingResourcePolicy)
-	keep := m.state.Pending[:0]
-	for _, o := range m.state.Pending {
-		if o.ServerID != serverID {
-			keep = append(keep, o)
-		}
-	}
-	m.state.Pending = keep
-	delete(m.state.PendingResourcePolicy, serverID)
-	if m.state.Enabled == nil {
-		m.state.Enabled = map[string]map[string]bool{}
-	}
-	m.state.Enabled[serverID] = enabled
-	m.state.EnabledVersions[serverID] = versions
-	if err := m.save(); err != nil {
-		m.state = oldState
-		return err
-	}
-	mutating = false
-	return nil
+	return m.applyLiveLocked(serverID)
 }
 
 func backupPath(source, destination string, directory bool) (backupEntry, error) {

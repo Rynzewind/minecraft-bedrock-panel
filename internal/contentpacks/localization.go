@@ -36,6 +36,8 @@ func localizePack(p *Pack, read func(string) ([]byte, error)) {
 		}
 		if value := values[p.Name]; value != "" {
 			p.Name = value
+		} else if strings.HasPrefix(p.Name, "pack.name ") && values["pack.name"] != "" {
+			p.Name = values["pack.name"] + strings.TrimPrefix(p.Name, "pack.name")
 		}
 		if value := values[p.Description]; value != "" {
 			p.Description = value

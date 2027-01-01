@@ -154,6 +154,11 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		}
 		return nil
 	}})
+	packManager.SetRuntimeReader(func(id string) contentpacks.RuntimeState {
+		status := serverManager.Status(id)
+		return contentpacks.RuntimeState{Running: status.State == supervisor.Running, Started: status.Started}
+	})
+	go packManager.RunReconciliation(ctx)
 	accountManager.SetServerDisabledChecker(func(key string) bool {
 		for _, server := range cfg.Servers {
 			if server.EffectiveID() == key {
