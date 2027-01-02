@@ -86,12 +86,23 @@ func initMinecraftResources() {
 			mcTexture, _ = walk.NewBitmapBrush(bmp)
 		}
 		mcIcons = map[string]*walk.Bitmap{}
-		for _, name := range []string{"emerald", "grass", "pickaxe", "chest", "players", "book", "update", "online"} {
+		for _, name := range []string{"emerald", "grass", "flask", "pickaxe", "chest", "players", "book", "update", "online"} {
 			im := minecraftIcon(name)
 			b, _ := walk.NewBitmapFromImage(im)
 			mcIcons[name] = b
 		}
 	})
+}
+
+func serverIcon(id string) string {
+	switch id {
+	case "creative":
+		return "grass"
+	case "test":
+		return "flask"
+	default:
+		return "pickaxe"
+	}
 }
 
 // Original compact pixel art: no extracted addon textures or font installation.
@@ -128,6 +139,31 @@ func minecraftIcon(name string) image.Image {
 			rect(5+i*4, 12, 2, 4, green)
 			rect(7+i*4, 19+(i%2)*3, 3, 2, color.RGBA{160, 110, 61, 255})
 		}
+	case "flask":
+		glass := color.RGBA{155, 216, 245, 255}
+		shine := color.RGBA{229, 252, 255, 255}
+		violet := color.RGBA{161, 85, 244, 255}
+		pink := color.RGBA{232, 163, 255, 255}
+		rect(9, 2, 14, 4, glass)
+		rect(10, 2, 10, 2, shine)
+		rect(11, 6, 10, 7, glass)
+		rect(14, 6, 4, 7, dark)
+		for i := 0; i < 5; i++ {
+			rect(9-2*i, 12+2*i, 14+4*i, 2, glass)
+			rect(12-2*i, 12+2*i, 8+4*i, 2, dark)
+		}
+		rect(1, 22, 30, 5, glass)
+		rect(4, 27, 24, 3, glass)
+		rect(8, 18, 16, 2, pink)
+		rect(6, 20, 20, 2, violet)
+		rect(4, 22, 24, 5, violet)
+		rect(7, 25, 18, 2, color.RGBA{111, 54, 193, 255})
+		rect(7, 21, 3, 4, shine)
+		rect(10, 19, 2, 2, shine)
+		rect(18, 22, 3, 3, pink)
+		rect(15, 13, 2, 2, pink)
+		rect(25, 5, 2, 6, pink)
+		rect(23, 7, 6, 2, pink)
 	case "pickaxe":
 		for i := 0; i < 9; i++ {
 			rect(6+i*2, 23-i*2, 4, 4, brown)
@@ -590,10 +626,7 @@ func (s minecraftTableStyler) StyleCell(cell *walk.CellStyle) {
 				brush, _ := walk.NewSolidColorBrush(cell.BackgroundColor)
 				canvas.FillRectangle(brush, bounds)
 				brush.Dispose()
-				name := "pickaxe"
-				if row.ID == "creative" {
-					name = "grass"
-				}
+				name := serverIcon(row.ID)
 				size := 40
 				if bounds.Height < 52 {
 					size = 24
